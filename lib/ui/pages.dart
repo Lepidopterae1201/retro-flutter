@@ -2,10 +2,12 @@ import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/grouping.dart';
 import 'common.dart';
+import 'filters_page.dart';
 import 'navigation.dart';
 import 'theme.dart';
 
@@ -85,6 +87,7 @@ class GroupsPage extends StatelessWidget {
           leading: CircleAvatar(child: Icon(icon)),
           title: Text(groups[i].title),
           subtitle: Text(groups[i].subtitle),
+          trailing: icon == Icons.folder ? FolderMenu(app, groups[i]) : null,
           onTap: () => _open(context, groups[i]),
         ),
       );
@@ -125,6 +128,32 @@ class GroupsPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Puts a folder in one of the two lists.
+class FolderMenu extends StatelessWidget {
+  const FolderMenu(this.app, this.group, {super.key});
+
+  final App app;
+  final Group group;
+
+  @override
+  Widget build(BuildContext context) {
+    final folder = p.dirname(group.songs.first.path);
+    return PopupMenuButton<void Function(String)>(
+      onSelected: (action) => action(folder),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: app.filters.exclude,
+          child: const Text('Exclure (liste noire)'),
+        ),
+        PopupMenuItem(
+          value: app.filters.allow,
+          child: const Text('Ajouter à la liste blanche'),
+        ),
+      ],
     );
   }
 }
@@ -214,6 +243,15 @@ class SettingsPage extends StatelessWidget {
             leading: const Icon(Icons.refresh),
             title: const Text('Actualiser la bibliothèque'),
             onTap: app.library.rescan,
+          ),
+          ListTile(
+            leading: const Icon(Icons.visibility_off),
+            title: const Text('Titres exclus'),
+            subtitle: const Text('Listes noire et blanche, durée minimale'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => FiltersPage(app)),
+            ),
           ),
           const ListTile(title: Text('Couleur d’accent')),
           Padding(

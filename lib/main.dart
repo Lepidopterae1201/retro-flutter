@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/database.dart';
+import 'data/filters.dart';
 import 'data/library.dart';
 import 'player/handler.dart';
 import 'ui/common.dart';
@@ -49,6 +50,7 @@ Future<void> main() async {
     handler,
     Navigation(preferences),
     Accent(preferences),
+    Filters(preferences),
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {

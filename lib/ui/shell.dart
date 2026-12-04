@@ -61,7 +61,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.app.navigation,
+      listenable: Listenable.merge([widget.app.navigation, widget.app.filters]),
       builder: (context, _) {
         final visible = widget.app.navigation.visible;
         final current = visible.contains(selected) ? selected! : visible.first;
@@ -81,7 +81,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           body: StreamBuilder<List<Song>>(
             stream: songs,
             builder: (context, all) => all.hasData
-                ? page(current, all.data!)
+                ? page(current, widget.app.filters.apply(all.data!))
                 : const Center(child: CircularProgressIndicator()),
           ),
           bottomNavigationBar: Column(

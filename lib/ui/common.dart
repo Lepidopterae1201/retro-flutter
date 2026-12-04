@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/covers.dart';
 import '../data/database.dart';
+import '../data/filters.dart';
 import '../data/grouping.dart';
 import '../data/library.dart';
 import '../player/handler.dart';
@@ -10,12 +11,13 @@ import 'theme.dart';
 
 /// What every page needs.
 class App {
-  App(this.library, this.handler, this.navigation, this.theme);
+  App(this.library, this.handler, this.navigation, this.theme, this.filters);
 
   final Library library;
   final Handler handler;
   final Navigation navigation;
   final Accent theme;
+  final Filters filters;
 }
 
 String time(Duration d) {

@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import '../data/database.dart';
+import 'common.dart';
+
+/// Everything that is left out of the library, in one place.
+class FiltersPage extends StatefulWidget {
+  const FiltersPage(this.app, {super.key});
+
+  final App app;
+
+  @override
+  State<FiltersPage> createState() => _FiltersPageState();
+}
+
+class _FiltersPageState extends State<FiltersPage> {
+  late final songs = widget.app.library.watchSongs();
+  double? dragged;
+
+  /// Chooses among the folders that hold music, hidden or not.
+  Future<void> add(List<Song> all, void Function(String) to) async {
+    final found = {for (final s in all) p.dirname(s.path)}.toList()..sort();
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choisir un dossier'),
+        children: [
+          for (final folder in found)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, folder),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(p.basename(folder)),
+                subtitle: Text(folder),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (folder != null) to(folder);
+  }
+
+  List<Widget> folderList(
+    String title,
+    String empty,
+    Set<String> folders,
+    List<Song> all,
+    void Function(String) to,
+  ) => [
+    ListTile(
+      title: Text(title),
+      subtitle: folders.isEmpty ? Text(empty) : null,
+      trailing: IconButton(
+        tooltip: 'Ajouter un dossier',
+        onPressed: () => add(all, to),
+        icon: const Icon(Icons.add),
+      ),
+    ),
+    for (final folder in folders)
+      ListTile(
+        leading: const Icon(Icons.folder),
+        title: Text(p.basename(folder)),
+        subtitle: Text(folder),
+        trailing: IconButton(
+          tooltip: 'Retirer',
+          onPressed: () => widget.app.filters.forget(folder),
+          icon: const Icon(Icons.close),
+        ),
+      ),
+    const Divider(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final filters = widget.app.filters;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Titres exclus')),
+      body: StreamBuilder(
+        stream: songs,
+        builder: (context, found) => ListenableBuilder(
+          listenable: filters,
+          builder: (context, _) {
+            final all = found.data ?? <Song>[];
+            final seconds = dragged?.round() ?? filters.minimumSeconds;
+            final left = all.length - filters.apply(all).length;
+            return ListView(
+              children: [
+                ListTile(
+                  title: const Text('Durée minimale'),
+                  subtitle: Text(
+                    seconds == 0
+                        ? 'Aucune'
+                        : 'Les titres de moins de ${time(Duration(seconds: seconds))} sont masqués',
+                  ),
+                ),
+                Slider(
+                  value: seconds.toDouble().clamp(0, 300),
+                  max: 300,
+                  divisions: 60,
+                  label: time(Duration(seconds: seconds)),
+                  onChanged: (v) => setState(() => dragged = v),
+                  onChangeEnd: (v) {
+                    filters.minimum(v.round());
+                    setState(() => dragged = null);
+                  },
+                ),
+                ListTile(
+                  title: Text('$left titre(s) exclu(s) sur ${all.length}'),
+                ),
+                const Divider(),
+                ...folderList(
+                  'Liste noire',
+                  'Aucun dossier exclu',
+                  filters.excluded,
+                  all,
+                  filters.exclude,
+                ),
+                ...folderList(
+                  'Liste blanche',
+                  'Vide : tous les dossiers comptent',
+                  filters.allowed,
+                  all,
+                  filters.allow,
+                ),
+                ListTile(
+                  title: const Text('Titres masqués'),
+                  subtitle: filters.hidden.isEmpty ? const Text('Aucun') : null,
+                ),
+                for (final path in filters.hidden)
+                  ListTile(
+                    title: Text(p.basenameWithoutExtension(path)),
+                    trailing: IconButton(
+                      tooltip: 'Réafficher',
+                      onPressed: () => filters.show(path),
+                      icon: const Icon(Icons.visibility),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

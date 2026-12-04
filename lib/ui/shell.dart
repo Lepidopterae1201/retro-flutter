@@ -1,0 +1,102 @@
+import 'package:flutter/material.dart';
+
+import '../data/database.dart';
+import '../data/grouping.dart';
+import 'common.dart';
+import 'navigation.dart';
+import 'pages.dart';
+import 'player.dart';
+import 'trials.dart';
+
+/// The main screen: the chosen page, the mini player and the bottom bar.
+class Shell extends StatefulWidget {
+  const Shell(this.app, {super.key});
+
+  final App app;
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  late final songs = widget.app.library.watchSongs();
+  Destination? selected;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Files may have been added while away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.app.library.rescan();
+    if (state == AppLifecycleState.paused) widget.app.handler.save();
+  }
+
+  Widget page(Destination destination, List<Song> all) {
+    final app = widget.app;
+    return switch (destination) {
+      Destination.songs => SongsPage(app, all),
+      Destination.albums => GroupsPage(
+        app,
+        albums(all),
+        icon: Icons.album,
+        grid: true,
+      ),
+      Destination.artists => GroupsPage(app, artists(all), icon: Icons.person),
+      Destination.folders => GroupsPage(app, folders(all), icon: Icons.folder),
+      Destination.search => SearchPage(app, all),
+      Destination.settings => SettingsPage(app, trials: (_) => TrialsPage(app)),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.app.navigation,
+      builder: (context, _) {
+        final visible = widget.app.navigation.visible;
+        final current = visible.contains(selected) ? selected! : visible.first;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(current.label),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(2),
+              child: ValueListenableBuilder(
+                valueListenable: widget.app.library.scanning,
+                builder: (context, scanning, _) => scanning
+                    ? const LinearProgressIndicator(minHeight: 2)
+                    : const SizedBox(height: 2),
+              ),
+            ),
+          ),
+          body: StreamBuilder<List<Song>>(
+            stream: songs,
+            builder: (context, all) => all.hasData
+                ? page(current, all.data!)
+                : const Center(child: CircularProgressIndicator()),
+          ),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MiniPlayer(widget.app),
+              ScrollingBar(
+                destinations: visible,
+                selected: current,
+                onSelected: (d) => setState(() => selected = d),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,34 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The accent colour chosen by the user, applied to the whole application.
+class Accent extends ValueNotifier<Color> {
+  Accent(this._preferences)
+    : super(Color(_preferences.getInt(_key) ?? choices.first.toARGB32()));
+
+  static const _key = 'accent';
+  static const choices = [
+    Color(0xFF7C4DFF),
+    Color(0xFF2979FF),
+    Color(0xFF00897B),
+    Color(0xFF43A047),
+    Color(0xFFF9A825),
+    Color(0xFFEF6C00),
+    Color(0xFFE53935),
+    Color(0xFFD81B60),
+  ];
+
+  final SharedPreferences _preferences;
+
+  void choose(Color color) {
+    value = color;
+    _preferences.setInt(_key, color.toARGB32());
+  }
+
+  static ThemeData of(Color accent, Brightness brightness) => ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: brightness,
+    ),
+  );
+}

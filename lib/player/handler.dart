@@ -1,0 +1,328 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/covers.dart';
+import '../data/database.dart';
+import '../data/grouping.dart';
+import 'order.dart';
+
+MediaItem itemOf(Song song) => MediaItem(
+  id: song.path,
+  title: song.title,
+  artist: artistOf(song),
+  album: song.album,
+  duration: song.durationMs > 0
+      ? Duration(milliseconds: song.durationMs)
+      : null,
+);
+
+/// The queue and its playback, with system controls and the screen off.
+///
+/// The queue is always in the order it will be played: shuffling rearranges it.
+class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
+  Handler() {
+    player.playbackEventStream.listen(
+      (_) => _publish(),
+      onError: (Object e, StackTrace s) {},
+    );
+    player.playingStream.listen((playing) {
+      _publish();
+      _keeper?.cancel();
+      if (playing) {
+        // Kept often: the application can be closed without warning.
+        _keeper = Timer.periodic(const Duration(seconds: 5), (_) => save());
+      } else {
+        save();
+      }
+    });
+    player.sequenceStateStream.listen(_follow);
+    player.durationStream.listen((duration) {
+      final item = mediaItem.value;
+      if (item != null && duration != null && item.duration != duration) {
+        mediaItem.add(item.copyWith(duration: duration));
+      }
+    });
+    player.loopModeStream.listen((_) => _publish());
+  }
+
+  final player = AudioPlayer();
+  static const _saved = 'queue';
+
+  bool shuffle = false;
+
+  /// The order before shuffling, to come back to it.
+  List<String> _original = [];
+
+  /// True while the queue is being rebuilt: nothing in between counts.
+  bool _busy = false;
+  Timer? _keeper;
+
+  AudioSource _source(MediaItem item) => AudioSource.file(item.id, tag: item);
+
+  void _follow(SequenceState state) {
+    if (_busy) return;
+    queue.add([for (final s in state.sequence) s.tag as MediaItem]);
+    final current = state.currentSource?.tag as MediaItem?;
+    if (current != null && current.id != mediaItem.value?.id) {
+      mediaItem.add(current);
+      _addCover(current);
+      save();
+    }
+  }
+
+  /// The system only takes a picture from an address: it is written aside.
+  Future<void> _addCover(MediaItem item) async {
+    try {
+      final bytes = await Covers.of(item.id);
+      if (bytes == null) return;
+      final folder = await getTemporaryDirectory();
+      final file = File(p.join(folder.path, 'cover-${item.id.hashCode}'));
+      if (!file.existsSync()) await file.writeAsBytes(bytes);
+      final current = mediaItem.value;
+      if (current?.id == item.id) {
+        mediaItem.add(current!.copyWith(artUri: file.uri));
+      }
+    } catch (_) {
+      // The song plays without its picture.
+    }
+  }
+
+  Future<void> _rebuild(Future<void> Function() change) async {
+    _busy = true;
+    try {
+      await change();
+    } finally {
+      _busy = false;
+      _follow(player.sequenceState);
+      _publish();
+      await save();
+    }
+  }
+
+  /// Replaces the queue and starts at [index].
+  Future<void> playAll(
+    List<MediaItem> items, {
+    int index = 0,
+    bool shuffle = false,
+  }) async {
+    if (items.isEmpty) return;
+    this.shuffle = shuffle;
+    _original = [for (final i in items) i.id];
+    final ordered = shuffle ? shuffled(items, index) : items;
+    await _rebuild(
+      () => player.setAudioSources(
+        ordered.map(_source).toList(),
+        initialIndex: shuffle ? 0 : index,
+      ),
+    );
+    await player.play();
+  }
+
+  Future<void> toggleShuffle() async {
+    final items = queue.value;
+    final index = player.currentIndex;
+    shuffle = !shuffle;
+    if (items.isEmpty || index == null) return _publish();
+    final current = items[index];
+    final List<MediaItem> target;
+    if (shuffle) {
+      _original = [for (final i in items) i.id];
+      target = shuffled(items, index);
+    } else {
+      target = unshuffled(items, _original, (i) => i.id);
+    }
+    final at = target.indexOf(current);
+    // Everything around the current song is replaced, so it keeps playing.
+    await _rebuild(() async {
+      if (index + 1 < items.length) {
+        await player.removeAudioSourceRange(index + 1, items.length);
+      }
+      if (index > 0) await player.removeAudioSourceRange(0, index);
+      await player.insertAudioSources(
+        0,
+        target.sublist(0, at).map(_source).toList(),
+      );
+      await player.addAudioSources(
+        target.sublist(at + 1).map(_source).toList(),
+      );
+    });
+  }
+
+  Future<void> playNext(MediaItem item) =>
+      _insert((player.currentIndex ?? -1) + 1, item);
+
+  @override
+  Future<void> addQueueItem(MediaItem mediaItem) =>
+      _insert(queue.value.length, mediaItem);
+
+  Future<void> _insert(int index, MediaItem item) async {
+    if (queue.value.isEmpty) return playAll([item]);
+    await player.insertAudioSource(index, _source(item));
+    await save();
+  }
+
+  @override
+  Future<void> removeQueueItemAt(int index) async {
+    await player.removeAudioSourceAt(index);
+    await save();
+  }
+
+  Future<void> move(int from, int to) async {
+    await player.moveAudioSource(from, to);
+    await save();
+  }
+
+  Future<void> save() async {
+    // An empty queue must not erase the one waiting to be restored.
+    if (_busy || queue.value.isEmpty) return;
+    final text = jsonEncode({
+      'items': [
+        for (final i in queue.value)
+          {
+            'id': i.id,
+            'title': i.title,
+            'artist': i.artist,
+            'album': i.album,
+            'duration': i.duration?.inMilliseconds,
+          },
+      ],
+      'index': player.currentIndex ?? 0,
+      'position': player.position.inMilliseconds,
+      'shuffle': shuffle,
+      'original': _original,
+      'repeat': player.loopMode.index,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_saved, text);
+  }
+
+  /// Brings the last queue back, paused. Files that disappeared are dropped.
+  Future<void> restore() async {
+    final preferences = await SharedPreferences.getInstance();
+    final text = preferences.getString(_saved);
+    if (text == null || queue.value.isNotEmpty) return;
+    try {
+      final saved = jsonDecode(text) as Map<String, dynamic>;
+      final all = [
+        for (final i in saved['items'] as List)
+          MediaItem(
+            id: i['id'] as String,
+            title: i['title'] as String,
+            artist: i['artist'] as String?,
+            album: i['album'] as String?,
+            duration: i['duration'] == null
+                ? null
+                : Duration(milliseconds: i['duration'] as int),
+          ),
+      ];
+      final index = saved['index'] as int;
+      final current = index < all.length ? all[index].id : null;
+      final items = all.where((i) => File(i.id).existsSync()).toList();
+      if (items.isEmpty) return;
+      final found = items.indexWhere((i) => i.id == current);
+      shuffle = saved['shuffle'] as bool? ?? false;
+      _original = [...?(saved['original'] as List?)?.cast<String>()];
+      await player.setLoopMode(LoopMode.values[saved['repeat'] as int? ?? 0]);
+      await _rebuild(
+        () => player.setAudioSources(
+          items.map(_source).toList(),
+          initialIndex: found < 0 ? 0 : found,
+          initialPosition: Duration(
+            milliseconds: found < 0 ? 0 : saved['position'] as int,
+          ),
+        ),
+      );
+    } catch (_) {
+      // A damaged save only costs the old queue.
+    }
+  }
+
+  void _publish() {
+    playbackState.add(
+      PlaybackState(
+        controls: [
+          MediaControl.skipToPrevious,
+          player.playing ? MediaControl.pause : MediaControl.play,
+          MediaControl.skipToNext,
+        ],
+        systemActions: const {MediaAction.seek},
+        processingState: switch (player.processingState) {
+          ProcessingState.idle => AudioProcessingState.idle,
+          ProcessingState.loading => AudioProcessingState.loading,
+          ProcessingState.buffering => AudioProcessingState.buffering,
+          ProcessingState.ready => AudioProcessingState.ready,
+          ProcessingState.completed => AudioProcessingState.completed,
+        },
+        playing: player.playing,
+        updatePosition: player.position,
+        speed: player.speed,
+        queueIndex: player.currentIndex,
+        shuffleMode: shuffle
+            ? AudioServiceShuffleMode.all
+            : AudioServiceShuffleMode.none,
+        repeatMode: switch (player.loopMode) {
+          LoopMode.off => AudioServiceRepeatMode.none,
+          LoopMode.one => AudioServiceRepeatMode.one,
+          LoopMode.all => AudioServiceRepeatMode.all,
+        },
+      ),
+    );
+  }
+
+  Future<void> cycleRepeat() async {
+    await player.setLoopMode(switch (player.loopMode) {
+      LoopMode.off => LoopMode.all,
+      LoopMode.all => LoopMode.one,
+      LoopMode.one => LoopMode.off,
+    });
+    await save();
+  }
+
+  @override
+  Future<void> play() => player.play();
+
+  @override
+  Future<void> pause() => player.pause();
+
+  @override
+  Future<void> seek(Duration position) => player.seek(position);
+
+  /// "Repeat one" repeats at the end of a song, not when asked to change.
+  Future<void> _change(Future<void> Function() skip) async {
+    final one = player.loopMode == LoopMode.one;
+    if (one) await player.setLoopMode(LoopMode.all);
+    await skip();
+    if (one) await player.setLoopMode(LoopMode.one);
+  }
+
+  @override
+  Future<void> skipToNext() => _change(player.seekToNext);
+
+  /// Back to the start first, to the previous song if already there.
+  @override
+  Future<void> skipToPrevious() => player.position.inSeconds > 3
+      ? player.seek(Duration.zero)
+      : previousSong();
+
+  Future<void> previousSong() => _change(player.seekToPrevious);
+
+  @override
+  Future<void> skipToQueueItem(int index) async {
+    await player.seek(Duration.zero, index: index);
+    await player.play();
+  }
+
+  @override
+  Future<void> stop() async {
+    await save();
+    await player.stop();
+    await super.stop();
+  }
+}

@@ -1,0 +1,280 @@
+import 'package:file_picker/file_picker.dart';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../data/database.dart';
+import '../data/grouping.dart';
+import 'common.dart';
+import 'navigation.dart';
+import 'theme.dart';
+
+/// Copies chosen files into the application and reads them.
+Future<void> importFiles(BuildContext context, App app) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final picked = await FilePicker.pickFiles(type: FileType.audio);
+    for (final file in picked) {
+      final path = file.path;
+      if (path != null) {
+        await File(path).copy(app.library.place(file.name).path);
+      }
+    }
+    if (picked.isNotEmpty) await app.library.rescan();
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('$e')));
+  }
+}
+
+class SongsPage extends StatelessWidget {
+  const SongsPage(this.app, this.songs, {super.key});
+
+  final App app;
+  final List<Song> songs;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: app.library.rescan,
+    child: songs.isEmpty
+        ? ListView(
+            children: [
+              const SizedBox(height: 120),
+              const Center(child: Text('Aucun titre pour l’instant.')),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => importFiles(context, app),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Importer des fichiers'),
+                ),
+              ),
+            ],
+          )
+        : SongList(app, songs),
+  );
+}
+
+/// Albums as a grid of covers, artists and folders as a list.
+class GroupsPage extends StatelessWidget {
+  const GroupsPage(
+    this.app,
+    this.groups, {
+    super.key,
+    required this.icon,
+    this.grid = false,
+  });
+
+  final App app;
+  final List<Group> groups;
+  final IconData icon;
+  final bool grid;
+
+  void _open(BuildContext context, Group group) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => GroupPage(app, group)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (groups.isEmpty) {
+      return const Center(child: Text('Rien à afficher.'));
+    }
+    if (!grid) {
+      return ListView.builder(
+        itemCount: groups.length,
+        itemBuilder: (context, i) => ListTile(
+          leading: CircleAvatar(child: Icon(icon)),
+          title: Text(groups[i].title),
+          subtitle: Text(groups[i].subtitle),
+          onTap: () => _open(context, groups[i]),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = (box.maxWidth / 180).floor().clamp(2, 8);
+        final width = (box.maxWidth - 12 * (columns + 1)) / columns;
+        return GridView.builder(
+          padding: const EdgeInsets.all(12),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: width + MediaQuery.textScalerOf(context).scale(44),
+          ),
+          itemCount: groups.length,
+          itemBuilder: (context, i) => InkWell(
+            onTap: () => _open(context, groups[i]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Cover(groups[i].songs.first.path, size: width),
+                Text(
+                  groups[i].title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  groups[i].subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class GroupPage extends StatelessWidget {
+  const GroupPage(this.app, this.group, {super.key});
+
+  final App app;
+  final Group group;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(group.title)),
+    body: SongList(app, group.songs),
+  );
+}
+
+class SearchPage extends StatefulWidget {
+  const SearchPage(this.app, this.songs, {super.key});
+
+  final App app;
+  final List<Song> songs;
+
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  final field = TextEditingController();
+
+  @override
+  void dispose() {
+    field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = search(widget.songs, field.text);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SearchBar(
+            controller: field,
+            hintText: 'Titre, artiste, album',
+            leading: const Icon(Icons.search),
+            trailing: [
+              if (field.text.isNotEmpty)
+                IconButton(
+                  tooltip: 'Effacer',
+                  onPressed: () => setState(field.clear),
+                  icon: const Icon(Icons.close),
+                ),
+            ],
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Expanded(
+          child: field.text.isNotEmpty && found.isEmpty
+              ? const Center(child: Text('Aucun résultat'))
+              : SongList(widget.app, found),
+        ),
+      ],
+    );
+  }
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage(this.app, {super.key, required this.trials});
+
+  final App app;
+  final WidgetBuilder trials;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([app.navigation, app.theme]),
+      builder: (context, _) => ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('Importer des fichiers'),
+            onTap: () => importFiles(context, app),
+          ),
+          ListTile(
+            leading: const Icon(Icons.refresh),
+            title: const Text('Actualiser la bibliothèque'),
+            onTap: app.library.rescan,
+          ),
+          const ListTile(title: Text('Couleur d’accent')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final color in Accent.choices)
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => app.theme.choose(color),
+                    icon: Icon(
+                      app.theme.value == color ? Icons.check : Icons.circle,
+                      color: app.theme.value == color ? null : color,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const ListTile(
+            title: Text('Barre du bas'),
+            subtitle: Text('Maintenir la poignée pour changer l’ordre.'),
+          ),
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorder: (from, to) =>
+                app.navigation.move(from, to > from ? to - 1 : to),
+            children: [
+              for (final (i, d) in app.navigation.order.indexed)
+                SwitchListTile(
+                  key: ValueKey(d),
+                  secondary: ReorderableDragStartListener(
+                    index: i,
+                    child: const Icon(Icons.drag_handle),
+                  ),
+                  title: Text(d.label),
+                  value: app.navigation.visible.contains(d),
+                  onChanged: d == Destination.settings
+                      ? null
+                      : (_) => app.navigation.toggle(d),
+                ),
+            ],
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.science),
+            title: const Text('Essais de faisabilité'),
+            subtitle: const Text('Serveur local et écriture d’un titre'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: trials),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

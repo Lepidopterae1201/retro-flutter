@@ -90,7 +90,7 @@ void main() {
         ),
       ),
     );
-    await tester.drag(find.byType(ListView), const Offset(-500, 0));
+    await tester.drag(find.byType(ListView), const Offset(-2000, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Réglages'));
     expect(chosen, Destination.settings);

@@ -11,6 +11,8 @@ import '../data/playlists.dart';
 import '../data/search_history.dart';
 import '../edit/ui.dart';
 import '../lyrics/store.dart';
+import '../radio/stations.dart';
+import '../spoken/spoken.dart';
 import '../player/handler.dart';
 import '../tags/annotations.dart';
 import '../tags/logic.dart';
@@ -36,6 +38,8 @@ class App {
     this.images,
     this.lyrics,
     this.documents,
+    this.favourites,
+    this.spoken,
   );
 
   final Library library;
@@ -52,6 +56,8 @@ class App {
 
   /// The folder of the application.
   final String documents;
+  final Favourites favourites;
+  final Spoken spoken;
 }
 
 String time(Duration d) {
@@ -116,6 +122,10 @@ List<Action<K>> songActions<K>(
     Action('Lire', (chosen) => app.handler.playAll(items(chosen))),
     Action('Lire ensuite', (chosen) => app.handler.playNextAll(items(chosen))),
     Action('Ajouter à la file', (chosen) => app.handler.addAll(items(chosen))),
+    Action(
+      'Livre audio / podcast',
+      (c) => app.spoken.toggle(songs(c).map((s) => s.path).toList()),
+    ),
     Action('Modifier les fichiers', (c) => editTags(context, app, songs(c))),
     Action('Ajouter un tag', (c) => tagSongs(context, app, songs(c))),
     Action('Retirer un tag', (c) => untagSongs(context, app, songs(c))),
@@ -315,6 +325,11 @@ class SongMenu extends StatelessWidget {
         PopupMenuItem(
           value: () => editTags(page, app, [song]),
           child: const Text('Modifier le fichier'),
+        ),
+        CheckedPopupMenuItem(
+          checked: app.spoken.isSpoken(song.path),
+          value: () => app.spoken.toggle([song.path]),
+          child: const Text('Livre audio / podcast'),
         ),
         if (onRemove != null)
           PopupMenuItem(

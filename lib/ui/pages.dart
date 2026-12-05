@@ -34,13 +34,16 @@ Future<void> importAndroidBackup(BuildContext context, App app) async {
       artists: app.artists,
       images: app.images,
       lyrics: app.lyrics,
+      favourites: app.favourites,
+      spoken: app.spoken,
     );
     say(
       'Ajouté : ${result.tags} tag(s), ${result.comments} commentaire(s), '
       '${result.markers} marqueur(s), ${result.listens} écoute(s), '
       '${result.playlists} playlist(s), '
       '${result.images} image(s) d’artistes, '
-      '${result.lyrics} parole(s). '
+      '${result.lyrics} parole(s), ${result.stations} radio(s), '
+      '${result.positions} position(s) de lecture. '
       'Fichiers introuvables : ${result.missing.length}.',
     );
   } catch (e) {
@@ -304,6 +307,11 @@ class FolderMenu extends StatelessWidget {
         PopupMenuItem(
           value: app.filters.allow,
           child: const Text('Ajouter à la liste blanche'),
+        ),
+        CheckedPopupMenuItem(
+          checked: app.spoken.isFolder(folder),
+          value: app.spoken.toggleFolder,
+          child: const Text('Livres audio / podcasts'),
         ),
       ],
     );

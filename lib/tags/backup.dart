@@ -8,13 +8,15 @@ import '../data/database.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
 import '../lyrics/store.dart';
+import '../radio/stations.dart';
+import '../spoken/spoken.dart';
 import 'annotations.dart';
 import 'settings.dart';
 
 /// What a backup brought in.
 class Imported {
   int tags = 0, comments = 0, markers = 0, listens = 0, playlists = 0;
-  int images = 0, lyrics = 0;
+  int images = 0, lyrics = 0, stations = 0, positions = 0;
 
   /// Files named by the backup that are not in the library.
   final missing = <String>{};
@@ -51,6 +53,8 @@ Future<Imported> importBackup(
   required ArtistSettings artists,
   required ArtistImages images,
   required LyricsStore lyrics,
+  required Favourites favourites,
+  required Spoken spoken,
 }) async {
   final archive = ZipDecoder().decodeBytes(bytes);
   final result = Imported();
@@ -196,6 +200,13 @@ Future<Imported> importBackup(
     if (file.name.startsWith('lyrics/') &&
         lyrics.restore(file.name, file.content as List<int>)) {
       result.lyrics++;
+    }
+  }
+  for (final file in archive.files.where((f) => f.isFile)) {
+    if (file.name == 'radio.json') {
+      result.stations = favourites.merge(Station.list(read(file)!));
+    } else if (file.name == 'spoken.json') {
+      result.positions = spoken.restore(read(file)!, local);
     }
   }
   return result;

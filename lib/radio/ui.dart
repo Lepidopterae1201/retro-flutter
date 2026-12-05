@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+
+import '../ui/common.dart';
+import 'stations.dart';
+
+const _countries = {
+  '': 'Tous les pays',
+  'DE': 'Allemagne',
+  'AR': 'Argentine',
+  'AU': 'Australie',
+  'AT': 'Autriche',
+  'BE': 'Belgique',
+  'BR': 'Brésil',
+  'CA': 'Canada',
+  'CN': 'Chine',
+  'KR': 'Corée du Sud',
+  'DK': 'Danemark',
+  'ES': 'Espagne',
+  'US': 'États-Unis',
+  'FI': 'Finlande',
+  'FR': 'France',
+  'GR': 'Grèce',
+  'IN': 'Inde',
+  'IE': 'Irlande',
+  'IT': 'Italie',
+  'JP': 'Japon',
+  'LU': 'Luxembourg',
+  'MA': 'Maroc',
+  'MX': 'Mexique',
+  'NO': 'Norvège',
+  'NL': 'Pays-Bas',
+  'PL': 'Pologne',
+  'PT': 'Portugal',
+  'GB': 'Royaume-Uni',
+  'RU': 'Russie',
+  'SN': 'Sénégal',
+  'SE': 'Suède',
+  'CH': 'Suisse',
+  'CZ': 'Tchéquie',
+  'TN': 'Tunisie',
+  'UA': 'Ukraine',
+};
+
+/// Search for live stations, keep favourites, listen.
+class RadioPage extends StatefulWidget {
+  const RadioPage(this.app, {super.key});
+
+  final App app;
+
+  @override
+  State<RadioPage> createState() => _RadioPageState();
+}
+
+class _RadioPageState extends State<RadioPage> {
+  final name = TextEditingController();
+  final genre = TextEditingController();
+  String country = '';
+
+  /// Null while the favourites are shown instead of a search.
+  Future<List<Station>>? results;
+
+  @override
+  void dispose() {
+    name.dispose();
+    genre.dispose();
+    super.dispose();
+  }
+
+  void _search() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      results = searchStations(name.text, genre.text, country);
+    });
+  }
+
+  Widget _station(Station station) {
+    final app = widget.app;
+    final kept = app.favourites.has(station);
+    return ListTile(
+      leading: const Icon(Icons.radio),
+      title: Text(station.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        station.details,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await app.handler.playStation(station);
+        } catch (_) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Cette radio ne répond pas')),
+          );
+        }
+      },
+      trailing: IconButton(
+        tooltip: kept ? 'Retirer des favoris' : 'Ajouter aux favoris',
+        icon: Icon(kept ? Icons.favorite : Icons.favorite_border),
+        onPressed: () => app.favourites.toggle(station),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController controller, String label) => TextField(
+    controller: controller,
+    decoration: InputDecoration(labelText: label),
+    textInputAction: TextInputAction.search,
+    onSubmitted: (_) => _search(),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.app.favourites,
+    builder: (context, _) => ListView(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _field(name, 'Nom de la radio'),
+              Row(
+                children: [
+                  Expanded(child: _field(genre, 'Genre (en anglais)')),
+                  const SizedBox(width: 16),
+                  DropdownButton<String>(
+                    value: country,
+                    onChanged: (code) => setState(() => country = code!),
+                    items: [
+                      for (final MapEntry(:key, :value) in _countries.entries)
+                        DropdownMenuItem(value: key, child: Text(value)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _search,
+                icon: const Icon(Icons.search),
+                label: const Text('Chercher'),
+              ),
+            ],
+          ),
+        ),
+        if (results == null) ...[
+          const ListTile(title: Text('Favoris')),
+          if (widget.app.favourites.all.isEmpty)
+            const ListTile(subtitle: Text('Aucune radio favorite')),
+          for (final s in widget.app.favourites.all) _station(s),
+        ] else
+          FutureBuilder(
+            future: results,
+            builder: (context, found) {
+              final list = found.data ?? [];
+              return Column(
+                children: [
+                  ListTile(
+                    title: const Text('Résultats'),
+                    trailing: TextButton(
+                      onPressed: () => setState(() => results = null),
+                      child: const Text('Favoris'),
+                    ),
+                  ),
+                  if (found.connectionState != ConnectionState.done)
+                    const CircularProgressIndicator()
+                  else if (found.hasError)
+                    const Text('Recherche impossible')
+                  else if (list.isEmpty)
+                    const Text('Aucune radio trouvée'),
+                  for (final s in list) _station(s),
+                ],
+              );
+            },
+          ),
+      ],
+    ),
+  );
+}

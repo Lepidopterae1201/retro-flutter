@@ -10,6 +10,8 @@ enum Destination {
   playlists('Playlists', Icons.queue_music),
   search('Recherche', Icons.search),
   statistics('Statistiques', Icons.bar_chart),
+  radio('Radio', Icons.radio),
+  spoken('Livres audio', Icons.headphones),
   settings('Réglages', Icons.settings);
 
   const Destination(this.label, this.icon);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../lyrics/ui.dart';
+import '../spoken/chapters.dart';
 import '../tags/ui.dart';
 import 'common.dart';
 
@@ -63,11 +64,17 @@ class MiniPlayer extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     PlayButton(app),
-                    IconButton(
-                      tooltip: 'Suivant',
-                      onPressed: handler.skipToNext,
-                      icon: const Icon(Icons.skip_next),
-                    ),
+                    handler.station != null
+                        ? IconButton(
+                            tooltip: 'Arrêter la radio',
+                            onPressed: handler.stopRadio,
+                            icon: const Icon(Icons.stop),
+                          )
+                        : IconButton(
+                            tooltip: 'Suivant',
+                            onPressed: handler.skipToNext,
+                            icon: const Icon(Icons.skip_next),
+                          ),
                   ],
                 ),
               ),
@@ -110,13 +117,59 @@ class PlayerPage extends StatefulWidget {
 class _PlayerPageState extends State<PlayerPage> {
   double? dragged;
 
+  Widget _live() {
+    final handler = widget.app.handler;
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: StreamBuilder<MediaItem?>(
+          stream: handler.mediaItem,
+          builder: (context, current) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.radio, size: 96),
+                  const SizedBox(height: 24),
+                  Text(
+                    current.data?.title ?? '',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(current.data?.artist ?? '', textAlign: TextAlign.center),
+                  const SizedBox(height: 24),
+                  PlayButton(widget.app, size: 56),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      handler.stopRadio();
+                    },
+                    icon: const Icon(Icons.stop),
+                    label: const Text('Arrêter la radio'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final handler = widget.app.handler;
     final colors = Theme.of(context).colorScheme;
+    if (handler.station != null) return _live();
     return Scaffold(
       appBar: AppBar(
         actions: [
+          StreamBuilder<MediaItem?>(
+            stream: handler.mediaItem,
+            builder: (context, current) =>
+                _SpeedAndChapters(widget.app, current.data),
+          ),
           IconButton(
             tooltip: 'Paroles',
             icon: const Icon(Icons.lyrics),
@@ -289,6 +342,107 @@ class _PlayerPageState extends State<PlayerPage> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// The speed, and the chapters of files that have some.
+class _SpeedAndChapters extends StatefulWidget {
+  const _SpeedAndChapters(this.app, this.item);
+
+  final App app;
+  final MediaItem? item;
+
+  @override
+  State<_SpeedAndChapters> createState() => _SpeedAndChaptersState();
+}
+
+class _SpeedAndChaptersState extends State<_SpeedAndChapters> {
+  List<Chapter> chapters = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(_SpeedAndChapters old) {
+    super.didUpdateWidget(old);
+    if (old.item?.id != widget.item?.id) _read();
+  }
+
+  Future<void> _read() async {
+    setState(() => chapters = []);
+    final id = widget.item?.id;
+    if (id == null) return;
+    final found = await chaptersOf(id);
+    if (mounted && widget.item?.id == id) setState(() => chapters = found);
+  }
+
+  void _show() {
+    final handler = widget.app.handler;
+    final current = chapters.lastIndexWhere(
+      (c) => c.start <= handler.player.position,
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        children: [
+          for (var i = 0; i < chapters.length; i++)
+            ListTile(
+              selected: i == current,
+              leading: Text(time(chapters[i].start)),
+              title: Text(
+                chapters[i].title.isEmpty
+                    ? 'Chapitre ${i + 1}'
+                    : chapters[i].title,
+              ),
+              onTap: () {
+                handler.seek(chapters[i].start);
+                Navigator.pop(context);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (chapters.isNotEmpty)
+          IconButton(
+            tooltip: 'Chapitres',
+            icon: const Icon(Icons.list),
+            onPressed: _show,
+          ),
+        PopupMenuButton<double>(
+          tooltip: 'Vitesse',
+          icon: const Icon(Icons.speed),
+          onSelected: (speed) {
+            if (item == null) return;
+            widget.app.spoken.setSpeed(item.id, speed);
+            widget.app.handler.applySpeed();
+          },
+          itemBuilder: (context) => [
+            for (final speed in [0.75, 1.0, 1.25, 1.5, 1.75, 2.0])
+              CheckedPopupMenuItem(
+                value: speed,
+                checked:
+                    item != null && widget.app.spoken.speedOf(item.id) == speed,
+                child: Text('×$speed'),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

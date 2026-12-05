@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../radio/ui.dart';
+import '../spoken/ui.dart';
 import '../tags/statistics.dart';
 import 'common.dart';
 import 'navigation.dart';
@@ -43,8 +45,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) widget.app.handler.save();
   }
 
-  Widget page(Destination destination, List<Song> all, List<Song> every) {
+  Widget page(Destination destination, List<Song> kept, List<Song> every) {
     final app = widget.app;
+    // Spoken files have their own page; folders still show them.
+    final all = [
+      for (final s in kept)
+        if (!app.spoken.isSpoken(s.path)) s,
+    ];
     return switch (destination) {
       Destination.songs => SongsPage(app, all),
       Destination.albums => GroupsPage(
@@ -59,9 +66,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         icon: Icons.person,
       ),
       Destination.statistics => StatisticsPage(app, every),
-      Destination.folders => GroupsPage(app, folders(all), icon: Icons.folder),
+      Destination.folders => GroupsPage(app, folders(kept), icon: Icons.folder),
       Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
+      Destination.radio => RadioPage(app),
+      Destination.spoken => SpokenPage(app, [
+        for (final s in kept)
+          if (app.spoken.isSpoken(s.path)) s,
+      ]),
       Destination.settings => SettingsPage(app, trials: (_) => TrialsPage(app)),
     };
   }
@@ -74,6 +86,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         widget.app.filters,
         widget.app.artists,
         widget.app.images,
+        widget.app.spoken,
       ]),
       builder: (context, _) {
         final visible = widget.app.navigation.visible;

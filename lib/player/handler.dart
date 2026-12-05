@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/covers.dart';
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../radio/stations.dart';
+import '../spoken/spoken.dart';
 import '../tags/logic.dart';
 import 'order.dart';
 
@@ -23,6 +25,14 @@ MediaItem itemOf(Song song) => MediaItem(
       ? Duration(milliseconds: song.durationMs)
       : null,
 );
+
+/// Whether what was playing at [event] has since come to its end.
+bool reachedEnd(PlaybackEvent event, DateTime now) {
+  final duration = event.duration;
+  if (duration == null) return false;
+  final position = event.updatePosition + now.difference(event.updateTime);
+  return position >= duration - const Duration(seconds: 5);
+}
 
 /// The queue and its playback, with system controls and the screen off.
 ///
@@ -41,9 +51,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
         // Kept often: the application can be closed without warning.
         _keeper = Timer.periodic(const Duration(seconds: 5), (_) {
           counter.check();
+          _remember();
           save();
         });
       } else {
+        _remember();
         save();
       }
     });
@@ -56,8 +68,26 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       }
     });
     player.loopModeStream.listen((_) => _publish());
+    player.icyMetadataStream.listen((icy) {
+      final item = mediaItem.value;
+      final title = icy?.info?.title?.trim();
+      if (station != null && item != null && title != null) {
+        mediaItem.add(item.copyWith(artist: title));
+      }
+    });
     // A song repeating is listened to again.
     player.positionDiscontinuityStream.listen((d) {
+      // Heard to its end: it starts over next time. The library also reports
+      // an advance when the queue is replaced, hence the check of where it was.
+      final previous = d.previousEvent.currentIndex;
+      if (d.reason == PositionDiscontinuityReason.autoAdvance &&
+          !_busy &&
+          station == null &&
+          previous != null &&
+          previous < queue.value.length &&
+          reachedEnd(d.previousEvent, DateTime.now())) {
+        spoken?.forget(queue.value[previous].id);
+      }
       if (d.reason == PositionDiscontinuityReason.autoAdvance &&
           player.loopMode == LoopMode.one) {
         _count(mediaItem.value);
@@ -70,6 +100,56 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   /// Told each time a song has been heard long enough.
   void Function(MediaItem)? onListen;
   late final counter = ListenCounter<MediaItem>((i) => onListen?.call(i));
+
+  /// Where spoken files were left, and the speeds.
+  Spoken? spoken;
+
+  /// The radio being listened to; the queue of music waits meanwhile.
+  Station? station;
+
+  void _remember() {
+    final item = mediaItem.value;
+    if (item == null || station != null || _busy) return;
+    if (player.processingState == ProcessingState.ready) {
+      spoken?.keep(item.id, player.position, item.duration);
+    }
+  }
+
+  Future<void> applySpeed() async {
+    final item = mediaItem.value;
+    if (item == null) return;
+    await player.setSpeed(station != null ? 1 : spoken?.speedOf(item.id) ?? 1);
+  }
+
+  Future<void> playStation(Station next) async {
+    if (station == null) {
+      _remember();
+      await save();
+    }
+    station = next;
+    counter.begin(null, Duration.zero);
+    final item = MediaItem(
+      id: next.url,
+      title: next.name,
+      artist: next.details,
+      extras: const {'radio': true},
+    );
+    queue.add([item]);
+    mediaItem.add(item);
+    await player.setSpeed(1);
+    await player.setAudioSource(AudioSource.uri(Uri.parse(next.url)));
+    unawaited(player.play());
+  }
+
+  /// Back to the music as it was left.
+  Future<void> stopRadio() async {
+    if (station == null) return;
+    await player.stop();
+    station = null;
+    queue.add([]);
+    mediaItem.add(null);
+    await restore();
+  }
 
   void _count(MediaItem? item) =>
       counter.begin(item, item?.duration ?? Duration.zero);
@@ -87,13 +167,18 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   AudioSource _source(MediaItem item) => AudioSource.file(item.id, tag: item);
 
   void _follow(SequenceState state) {
-    if (_busy) return;
+    if (_busy || station != null) return;
     queue.add([for (final s in state.sequence) s.tag as MediaItem]);
     final current = state.currentSource?.tag as MediaItem?;
     if (current != null && current.id != mediaItem.value?.id) {
       mediaItem.add(current);
       _count(current);
       _addCover(current);
+      final spot = spoken?.position(current.id) ?? Duration.zero;
+      // Reached by itself or by skipping: back where it was left.
+      // The position of the player may still be that of the previous file.
+      if (spot > Duration.zero) player.seek(spot);
+      applySpeed();
       save();
     }
   }
@@ -134,6 +219,8 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     bool shuffle = false,
   }) async {
     if (items.isEmpty) return;
+    _remember();
+    station = null;
     this.shuffle = shuffle;
     _original = [for (final i in items) i.id];
     final ordered = shuffle ? shuffled(items, index) : items;
@@ -141,8 +228,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       () => player.setAudioSources(
         ordered.map(_source).toList(),
         initialIndex: shuffle ? 0 : index,
+        initialPosition: spoken?.position(items[index].id),
       ),
     );
+    await applySpeed();
     // Chosen again: it counts again.
     _count(mediaItem.value);
     await player.play();
@@ -190,6 +279,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       _insert(queue.value.length, items);
 
   Future<void> _insert(int index, List<MediaItem> items) async {
+    await stopRadio();
     if (queue.value.isEmpty) return playAll(items);
     await player.insertAudioSources(index, items.map(_source).toList());
     await save();
@@ -208,7 +298,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
 
   Future<void> save() async {
     // An empty queue must not erase the one waiting to be restored.
-    if (_busy || queue.value.isEmpty) return;
+    if (_busy || station != null || queue.value.isEmpty) return;
     final text = jsonEncode({
       'items': [
         for (final i in queue.value)
@@ -313,7 +403,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   }
 
   @override
-  Future<void> play() => player.play();
+  Future<void> play() {
+    // Live: resuming goes back to what is on air.
+    final live = station;
+    return live == null ? player.play() : playStation(live);
+  }
 
   @override
   Future<void> pause() => player.pause();
@@ -330,7 +424,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   }
 
   @override
-  Future<void> skipToNext() => _change(player.seekToNext);
+  Future<void> skipToNext() {
+    _remember();
+    return _change(player.seekToNext);
+  }
 
   /// Back to the start first, to the previous song if already there.
   @override
@@ -338,16 +435,21 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       ? player.seek(Duration.zero)
       : previousSong();
 
-  Future<void> previousSong() => _change(player.seekToPrevious);
+  Future<void> previousSong() {
+    _remember();
+    return _change(player.seekToPrevious);
+  }
 
   @override
   Future<void> skipToQueueItem(int index) async {
+    _remember();
     await player.seek(Duration.zero, index: index);
     await player.play();
   }
 
   @override
   Future<void> stop() async {
+    _remember();
     await save();
     await player.stop();
     await super.stop();

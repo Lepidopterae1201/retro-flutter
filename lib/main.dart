@@ -17,6 +17,8 @@ import 'data/playlists.dart';
 import 'data/search_history.dart';
 import 'lyrics/store.dart';
 import 'player/handler.dart';
+import 'radio/stations.dart';
+import 'spoken/spoken.dart';
 import 'tags/annotations.dart';
 import 'tags/settings.dart';
 import 'ui/common.dart';
@@ -61,6 +63,8 @@ Future<void> main() async {
     ],
     importFolder: Directory(p.join(documents.path, 'music')),
   );
+  final spoken = Spoken(preferences, documents.path);
+  handler.spoken = spoken;
   final app = App(
     library,
     handler,
@@ -77,6 +81,8 @@ Future<void> main() async {
     ),
     LyricsStore(Directory(p.join(documents.path, 'lyrics'))),
     documents.path,
+    Favourites(preferences),
+    spoken,
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {

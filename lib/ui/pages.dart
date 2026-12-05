@@ -308,10 +308,12 @@ class FolderMenu extends StatelessWidget {
           value: app.filters.allow,
           child: const Text('Ajouter à la liste blanche'),
         ),
-        CheckedPopupMenuItem(
-          checked: app.spoken.isFolder(folder),
+        PopupMenuItem(
           value: app.spoken.toggleFolder,
-          child: const Text('Livres audio / podcasts'),
+          child: MarkedLabel(
+            'Livres audio / podcasts',
+            marked: app.spoken.isFolder(folder),
+          ),
         ),
       ],
     );

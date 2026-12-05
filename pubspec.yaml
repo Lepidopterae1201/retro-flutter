@@ -50,6 +50,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   connectivity_plus: ^7.3.2
+  just_waveform: ^0.0.7
 
 dev_dependencies:
   flutter_test:

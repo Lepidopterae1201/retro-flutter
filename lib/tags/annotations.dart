@@ -174,6 +174,23 @@ class Annotations {
     };
   }
 
+  /// After a part of a file was cut away, markers follow their moment, and
+  /// those of what disappeared go.
+  Future<void> cut(String file, int? Function(int) move) =>
+      database.transaction(() async {
+        final all = await (database.select(
+          database.markers,
+        )..where((m) => m.path.equals(key(file)))).get();
+        for (final marker in all) {
+          final at = move(marker.position);
+          if (at == null) {
+            await deleteMarker(marker);
+          } else if (at != marker.position) {
+            await editMarker(marker.copyWith(position: at));
+          }
+        }
+      });
+
   /// A file that moved takes its playlists and annotations with it.
   Future<void> moved(String from, String to) async {
     final old = key(from), now = key(to);

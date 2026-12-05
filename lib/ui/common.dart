@@ -9,6 +9,7 @@ import '../data/grouping.dart';
 import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
+import '../cut/ui.dart';
 import '../edit/ui.dart';
 import '../lyrics/store.dart';
 import '../radio/stations.dart';
@@ -137,6 +138,29 @@ List<Action<K>> songActions<K>(
       editSeparators(context, app, names.toList());
     }),
   ];
+}
+
+/// A menu entry aligned with the others, with a mark after it when it applies.
+class MarkedLabel extends StatelessWidget {
+  const MarkedLabel(this.label, {super.key, required this.marked});
+
+  final String label;
+  final bool marked;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: marked,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(label)),
+        if (marked) ...[
+          const SizedBox(width: 12),
+          const Icon(Icons.check, size: 20),
+        ],
+      ],
+    ),
+  );
 }
 
 /// A list of songs: tapping plays the list from there.
@@ -326,10 +350,16 @@ class SongMenu extends StatelessWidget {
           value: () => editTags(page, app, [song]),
           child: const Text('Modifier le fichier'),
         ),
-        CheckedPopupMenuItem(
-          checked: app.spoken.isSpoken(song.path),
+        PopupMenuItem(
+          value: () => openCut(page, app, song),
+          child: const Text('Découper'),
+        ),
+        PopupMenuItem(
           value: () => app.spoken.toggle([song.path]),
-          child: const Text('Livre audio / podcast'),
+          child: MarkedLabel(
+            'Livre audio / podcast',
+            marked: app.spoken.isSpoken(song.path),
+          ),
         ),
         if (onRemove != null)
           PopupMenuItem(

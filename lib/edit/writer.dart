@@ -37,17 +37,21 @@ Uint8List _edited(String path, Uint8List before, Edit edit) {
 }
 
 /// Writes a change into a file; a failure leaves it as it was.
-///
-/// By default the new file is written aside and takes the place of the old.
-/// Android's shared folders only allow writing into the file itself: [keep] is
-/// then where the original is held meanwhile.
 void writeFileSync(String path, Edit edit, {String? keep}) {
   if (!canEdit(path)) {
     throw FormatException('Format non modifiable : ${p.extension(path)}');
   }
+  final before = File(path).readAsBytesSync();
+  replaceFile(path, _edited(path, before, edit), keep: keep);
+}
+
+/// Gives a file new content; a failure leaves it as it was.
+///
+/// By default the new file is written aside and takes the place of the old.
+/// Android's shared folders only allow writing into the file itself: [keep] is
+/// then where the original is held meanwhile.
+void replaceFile(String path, Uint8List after, {String? keep}) {
   final file = File(path);
-  final before = file.readAsBytesSync();
-  final after = _edited(path, before, edit);
   if (keep == null) {
     // Hidden, so that a scan never sees it.
     final aside = File(p.join(p.dirname(path), '.${p.basename(path)}.writing'));
@@ -59,6 +63,7 @@ void writeFileSync(String path, Edit edit, {String? keep}) {
     }
     return;
   }
+  final before = file.readAsBytesSync();
   Directory(keep).createSync(recursive: true);
   final copy = File(p.join(keep, p.basename(path)))
     ..writeAsBytesSync(before, flush: true);

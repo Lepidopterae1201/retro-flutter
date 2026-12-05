@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,7 +17,7 @@ class CastButton extends StatelessWidget {
       : ListenableBuilder(
           listenable: app.cast,
           builder: (context, _) => IconButton(
-            tooltip: 'Caster sur',
+            tooltip: tr('Caster sur'),
             icon: Icon(
               app.cast.device == null ? Icons.cast : Icons.cast_connected,
             ),
@@ -58,25 +59,25 @@ class _CastSheet extends StatelessWidget {
               title: Text(cast.device!),
               trailing: TextButton(
                 onPressed: cast.disconnect,
-                child: const Text('Arrêter'),
+                child: Text(tr('Arrêter')),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.volume_up),
+              leading: Icon(Icons.volume_up, semanticLabel: tr('Volume')),
               title: Slider(
                 value: cast.volume.clamp(0, 1),
                 onChanged: cast.setVolume,
               ),
             ),
           ] else ...[
-            const ListTile(title: Text('Caster sur')),
+            ListTile(title: Text(tr('Caster sur'))),
             if (cast.devices.isEmpty)
-              const ListTile(
+              ListTile(
                 leading: SizedBox.square(
                   dimension: 24,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                title: Text('Recherche d’appareils sur le Wi-Fi…'),
+                title: Text(tr('Recherche d’appareils sur le Wi-Fi…')),
               ),
             for (final e in cast.devices.entries)
               ListTile(

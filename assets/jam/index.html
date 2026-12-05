@@ -231,6 +231,25 @@
 <div id="toasts" role="status" aria-live="polite"></div>
 <script>
 "use strict";
+// French is written in the page; other languages read English.
+const french = (navigator.language || "fr").startsWith("fr");
+const EN = {" a rejoint le Jam":" joined the Jam","⏫ Vote gagné : « ":"⏫ Vote won: “"," » passe bientôt":"” plays soon"," morceaux ajoutés":" songs added"," a ajouté « ":" added “"," »":"”","▶ Lecture reprise":"▶ Playing again","⏸ Musique en pause":"⏸ Music paused","🎧 Tu peux écouter sur cet appareil":"🎧 You can listen on this device","⬇ Le téléchargement est autorisé":"⬇ Downloads are allowed","📂 Playlist ouverte : ":"📂 Playlist opened: ","⏭ Vote gagné : morceau passé":"⏭ Vote won: song skipped","⏮ Vote gagné : retour en arrière":"⏮ Vote won: going back","⏯ Vote gagné":"⏯ Vote won","🗳 Vote pris en compte (":"🗳 Vote counted (","🗳 Vote pris en compte":"🗳 Vote counted","▶ Lecture demandée":"▶ Playback asked","Connexion au Jam perdue…":"Connection to the Jam lost…","Jam de ":"Jam of "," · tu es ":" · you are "," (hôte)":" (host)","Tout le monde":"Everyone","Rien en cours":"Nothing playing"," · ajouté par ":" · added by ","Ensuite : ":"Next: ","▶ En lecture":"▶ Playing","⏸ En pause":"⏸ Paused"," · les boutons votent":" · buttons vote","Mettre en pause":"Pause","Reprendre la lecture":"Resume","Un morceau passe en suivant quand la majorité vote pour lui.":"A song plays next when most guests vote for it.","ajouté par ":"added by ","⏭ Suivant":"⏭ Next","⏫ Passe bientôt (voté)":"⏫ Plays soon (voted)","Jouer":"Play","Voter pour la suite":"Vote to play next","⬇ Télécharger":"⬇ Download","Aucun résultat.":"No result.","La playlist est vide pour l'instant.":"The playlist is empty for now.","Ajouté à la playlist.":"Added to the playlist.","Ce morceau est déjà dans la playlist.":"This song is already in the playlist.","Tu as atteint la limite de 30 morceaux.":"You reached the limit of 30 songs.","Impossible de l'ajouter.":"Could not add it.","les playlists":"the playlists","« ":"“","Fermer ":"Close ","Choisir dans ":"Pick from ","Dans la playlist":"In the playlist","＋ Ajouter":"＋ Add","Code ":"Code ","Cet appareil n'arrive pas à lire ce morceau.":"This device cannot play this song.","⏹ Arrêter l'écoute":"⏹ Stop listening","🎧 Écouter sur cet appareil":"🎧 Listen on this device","Décalage : ":"Offset: "," ms (avance si tu es en retard)":" ms (move forward if you are late)","Ce Jam est terminé : rescanne le QR code ou tape le nouveau code.":"This Jam is over: scan the QR code again or type the new code.","Ce fichier n'est pas un audio lisible (mp3, m4a, aac, flac, ogg, opus, wav).":"This file is not readable audio (mp3, m4a, aac, flac, ogg, opus, wav).","Fichier trop gros (100 Mo maximum).":"File too big (100 MB at most).","Plus de place sur le téléphone de l'hôte.":"No space left on the host's phone.","L'envoi a échoué, réessaie.":"Upload failed, try again.","Envoi ":"Sending "," : ":": "," morceaux ajoutés.":" songs added."," morceau ajouté.":" song added.","Impossible de rejoindre : vérifie le code et le pseudo.":"Could not join: check the code and the name.","✅ Tu as rejoint le Jam":"✅ You joined the Jam","Connexion au Jam impossible.":"Could not connect to the Jam."};
+const t = text => french ? text : EN[text] ?? text;
+if (!french) {
+  const page = {"Code du Jam":"Jam code","Ton pseudo":"Your name","Rejoindre":"Join","🎧 Écouter sur cet appareil":"🎧 Listen on this device","Volume sur cet appareil":"Volume on this device","Règle le volume avec les boutons de ton appareil.":"Set the volume with your device's buttons.","Décalage : 0 ms (avance si tu es en retard)":"Offset: 0 ms (move forward if you are late)","Morceau précédent":"Previous song","Morceau suivant":"Next song","Tchat":"Chat","Participants":"Guests","✕ Fermer":"✕ Close","QR code pour rejoindre":"QR code to join","Envoyer des morceaux":"Send songs","Chercher dans cette playlist":"Search this playlist","Afficher plus":"Show more","Chercher un titre ou un artiste":"Search a title or an artist","Trier":"Sort","Ordre de lecture":"Play order","Par titre":"By title","Par artiste":"By artist","Par personne":"By person","Filtrer":"Filter","Tout le monde":"Everyone","⬇ Tout télécharger":"⬇ Download all","▲ Morceaux précédents":"▲ Earlier songs","Ton message":"Your message","Envoyer":"Send","📺 Mode soirée (grand écran)":"📺 Party mode (big screen)","Les autres peuvent télécharger mes morceaux":"Others may download my songs"};
+  document.documentElement.lang = "en";
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walk.nextNode());) {
+    const text = node.nodeValue.trim();
+    if (page[text]) node.nodeValue = node.nodeValue.replace(text, page[text]);
+  }
+  for (const element of document.querySelectorAll("[placeholder], [aria-label], [alt]")) {
+    for (const name of ["placeholder", "aria-label", "alt"]) {
+      const text = element.getAttribute(name);
+      if (page[text]) element.setAttribute(name, page[text]);
+    }
+  }
+}
 const linkCode = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 let code = linkCode;
 const key = () => "jam-token-" + code;
@@ -287,19 +306,19 @@ function announce(state) {
   seen = now;
   if (!before || before.token !== token) return;
   for (const name of now.guests) {
-    if (!before.guests.includes(name) && name !== state.you) toast("👋 " + name + " a rejoint le Jam");
+    if (!before.guests.includes(name) && name !== state.you) toast("👋 " + name + t(" a rejoint le Jam"));
   }
   for (const id of now.promoted) {
     const track = queue.find(t => t.id === id);
-    if (track && !before.promoted.includes(id)) toast("⏫ Vote gagné : « " + track.title + " » passe bientôt");
+    if (track && !before.promoted.includes(id)) toast(t("⏫ Vote gagné : « ") + track.title + t(" » passe bientôt"));
   }
   const added = queue.filter(track => !before.ids.has(track.id) && track.by !== state.you && track.by !== state.host);
-  if (added.length > 2) toast("🎵 " + added.length + " morceaux ajoutés");
-  else for (const track of added) toast("🎵 " + track.by + " a ajouté « " + track.title + " »");
-  if (now.playing !== before.playing) toast(now.playing ? "▶ Lecture reprise" : "⏸ Musique en pause");
-  if (now.listening && !before.listening) toast("🎧 Tu peux écouter sur cet appareil");
-  if (now.downloads && !before.downloads) toast("⬇ Le téléchargement est autorisé");
-  if (now.catalogue && now.catalogue !== before.catalogue) toast("📂 Playlist ouverte : " + now.catalogue);
+  if (added.length > 2) toast("🎵 " + added.length + t(" morceaux ajoutés"));
+  else for (const track of added) toast("🎵 " + track.by + t(" a ajouté « ") + track.title + t(" »"));
+  if (now.playing !== before.playing) toast(now.playing ? t("▶ Lecture reprise") : t("⏸ Musique en pause"));
+  if (now.listening && !before.listening) toast(t("🎧 Tu peux écouter sur cet appareil"));
+  if (now.downloads && !before.downloads) toast(t("⬇ Le téléchargement est autorisé"));
+  if (now.catalogue && now.catalogue !== before.catalogue) toast(t("📂 Playlist ouverte : ") + now.catalogue);
 }
 
 function show(joined) {
@@ -326,22 +345,22 @@ async function ask(action, id, more) {
     lastState = state;
     renderPlaylist();
     if (state.control === "VOTE") {
-      const buttons = { skip: ["⏭ Vote gagné : morceau passé", state.skipVotes],
-        previous: ["⏮ Vote gagné : retour en arrière", state.previousVotes],
-        pause: ["⏯ Vote gagné", state.pauseVotes] };
+      const buttons = { skip: [t("⏭ Vote gagné : morceau passé"), state.skipVotes],
+        previous: [t("⏮ Vote gagné : retour en arrière"), state.previousVotes],
+        pause: [t("⏯ Vote gagné"), state.pauseVotes] };
       if (buttons[action]) {
         const [won, votes] = buttons[action];
-        toast(state.accepted ? won : "🗳 Vote pris en compte (" + votes + "/" + state.needed + ")");
+        toast(state.accepted ? won : t("🗳 Vote pris en compte (") + votes + "/" + state.needed + ")");
       } else if (!state.accepted) {
         // A won vote is announced to everyone with the next news.
         const vote = state.voted[id];
-        toast("🗳 Vote pris en compte" + (vote ? " (" + vote.votes + "/" + state.needed + ")" : ""));
+        toast(t("🗳 Vote pris en compte") + (vote ? " (" + vote.votes + "/" + state.needed + ")" : ""));
       }
     } else if (state.accepted && action === "choose") {
-      toast("▶ Lecture demandée");
+      toast(t("▶ Lecture demandée"));
     }
   } catch (e) {
-    $("message").textContent = "Connexion au Jam perdue…";
+    $("message").textContent = t("Connexion au Jam perdue…");
   }
 }
 
@@ -366,13 +385,13 @@ function element(tag, text, className) {
 
 // Titles, names and messages come from other people: only ever set them as text.
 function render(state) {
-  $("who").textContent = "Jam de " + state.host + " · tu es " + state.you;
+  $("who").textContent = t("Jam de ") + state.host + t(" · tu es ") + state.you;
   const people = [state.host].concat(state.guests);
   if ($("guests").dataset.people !== JSON.stringify(people)) {
     $("guests").dataset.people = JSON.stringify(people);
-    $("guests").replaceChildren(...people.map((name, i) => element("li", name + (i ? "" : " (hôte)"))));
+    $("guests").replaceChildren(...people.map((name, i) => element("li", name + (i ? "" : t(" (hôte)")))));
     const chosen = $("filter").value;
-    $("filter").replaceChildren(new Option("Tout le monde", ""), ...people.map(name => new Option(name, name)));
+    $("filter").replaceChildren(new Option(t("Tout le monde"), ""), ...people.map(name => new Option(name, name)));
     $("filter").value = people.includes(chosen) ? chosen : "";
   }
   renderMessages(state.messages);
@@ -408,19 +427,19 @@ function renderNow(state) {
     }
   }
   const next = queue[state.currentIndex + 1];
-  $("partyTitle").textContent = track ? track.title : "Rien en cours";
-  $("partyInfo").textContent = track ? track.artist + " · ajouté par " + track.by : "";
-  $("partyNext").textContent = next ? "Ensuite : " + next.title + " — " + next.artist : "";
-  $("nowTitle").textContent = track ? track.title : "Rien en cours";
-  $("nowArtist").textContent = track ? track.artist + " · ajouté par " + track.by : "";
-  $("playState").textContent = !track ? "" : (state.playing ? "▶ En lecture" : "⏸ En pause")
-    + (state.control === "VOTE" ? " · les boutons votent" : "");
+  $("partyTitle").textContent = track ? track.title : t("Rien en cours");
+  $("partyInfo").textContent = track ? track.artist + t(" · ajouté par ") + track.by : "";
+  $("partyNext").textContent = next ? t("Ensuite : ") + next.title + " — " + next.artist : "";
+  $("nowTitle").textContent = track ? track.title : t("Rien en cours");
+  $("nowArtist").textContent = track ? track.artist + t(" · ajouté par ") + track.by : "";
+  $("playState").textContent = !track ? "" : (state.playing ? t("▶ En lecture") : t("⏸ En pause"))
+    + (state.control === "VOTE" ? t(" · les boutons votent") : "");
   $("transport").hidden = state.control === "NONE" || !track;
   control("previous", "⏮", state.previousVotes, state.previousVoted, () => ask("previous", track.id));
   control("toggle", state.playing ? "⏸" : "▶", state.pauseVotes, state.pauseVoted,
     () => ask("pause", track.id, { play: !state.playing }));
   control("skip", "⏭", state.skipVotes, state.skipVoted, () => ask("skip", track.id));
-  $("toggle").setAttribute("aria-label", state.playing ? "Mettre en pause" : "Reprendre la lecture");
+  $("toggle").setAttribute("aria-label", state.playing ? t("Mettre en pause") : t("Reprendre la lecture"));
 }
 
 function control(id, icon, votes, voted, action) {
@@ -461,7 +480,7 @@ function renderPlaylist() {
   $("share").checked = state.share;
   $("downloadBox").hidden = !state.downloads;
   $("zip").href = address("/api/zip");
-  $("hint").textContent = state.control === "VOTE" ? "Un morceau passe en suivant quand la majorité vote pour lui." : "";
+  $("hint").textContent = state.control === "VOTE" ? t("Un morceau passe en suivant quand la majorité vote pour lui.") : "";
   // Rebuilding the list under a finger loses taps: only when something changed.
   const picture = JSON.stringify([queueVersion, state.currentIndex, state.control, state.needed, state.voted,
     state.downloads, state.private, state.promoted, limit, earlier, $("search").value, $("sort").value, $("filter").value, token]);
@@ -477,29 +496,29 @@ function renderPlaylist() {
     const info = element("div", "", "info");
     info.append(element("div", track.title),
       element("small", track.artist + " · " + time(track.duration)),
-      element("small", "ajouté par " + track.by));
+      element("small", t("ajouté par ") + track.by));
     const soon = state.promoted.includes(track.id);
-    if (index === state.currentIndex + 1) info.append(element("small", "⏭ Suivant"));
-    else if (soon) info.append(element("small", "⏫ Passe bientôt (voté)"));
+    if (index === state.currentIndex + 1) info.append(element("small", t("⏭ Suivant")));
+    else if (soon) info.append(element("small", t("⏫ Passe bientôt (voté)")));
     if (state.control !== "NONE" && !current
         && (state.control === "FREE" || (!soon && index !== state.currentIndex + 1))) {
       const vote = state.voted[track.id];
-      const button = element("button", state.control === "FREE" ? "Jouer"
-        : "Voter pour la suite" + (vote && vote.votes ? " (" + vote.votes + "/" + state.needed + ")" : ""));
+      const button = element("button", state.control === "FREE" ? t("Jouer")
+        : t("Voter pour la suite") + (vote && vote.votes ? " (" + vote.votes + "/" + state.needed + ")" : ""));
       button.type = "button";
       if (vote && vote.voted) button.className = "voted";
       button.onclick = () => ask("choose", track.id);
       info.append(button);
     }
     if (state.downloads && (track.by === state.you || !state.private.includes(track.by))) {
-      const link = element("a", "⬇ Télécharger");
+      const link = element("a", t("⬇ Télécharger"));
       link.href = address("/api/download", { id: track.id });
       info.append(link);
     }
     li.append(box, info);
     return li;
   });
-  if (!items.length) items.push(element("li", queue.length ? "Aucun résultat." : "La playlist est vide pour l'instant."));
+  if (!items.length) items.push(element("li", queue.length ? t("Aucun résultat.") : t("La playlist est vide pour l'instant.")));
   $("tracks").replaceChildren(...items);
   $("more").hidden = lines.length <= limit;
   $("earlier").hidden = firstShown === 0;
@@ -513,10 +532,10 @@ $("earlier").addEventListener("click", () => { earlier += 50; limit += 50; rende
 $("more").addEventListener("click", () => { limit += 100; renderPlaylist(); });
 
 const pickResults = {
-  ADDED: "Ajouté à la playlist.",
-  ALREADY: "Ce morceau est déjà dans la playlist.",
-  LIMIT: "Tu as atteint la limite de 30 morceaux.",
-  FAILED: "Impossible de l'ajouter."
+  ADDED: t("Ajouté à la playlist."),
+  ALREADY: t("Ce morceau est déjà dans la playlist."),
+  LIMIT: t("Tu as atteint la limite de 30 morceaux."),
+  FAILED: t("Impossible de l'ajouter.")
 };
 
 // Each playlist is browsed and searched on its own; the choice survives changes.
@@ -533,8 +552,8 @@ function renderCatalogue() {
   if (!state) return;
   $("browse").hidden = !state.catalogueName;
   const open = !$("catalogue").hidden && !!state.catalogueName;
-  const what = catalogueLists.length > 1 ? "les playlists" : "« " + state.catalogueName + " »";
-  $("browse").textContent = (open ? "Fermer " : "Choisir dans ") + what;
+  const what = catalogueLists.length > 1 ? t("les playlists") : t("« ") + state.catalogueName + t(" »");
+  $("browse").textContent = (open ? t("Fermer ") : t("Choisir dans ")) + what;
   if (!state.catalogueName) $("catalogue").hidden = true;
   if (!open) return;
   const picture = JSON.stringify([catalogueVersion, $("catalogueList").value, queueVersion, catalogueLimit, $("catalogueSearch").value, token]);
@@ -551,7 +570,7 @@ function renderCatalogue() {
     cover(box, track.id);
     const info = element("div", "", "info");
     info.append(element("div", track.title), element("small", track.artist + " · " + time(track.duration)));
-    const button = element("button", queued.has(track.id) ? "Dans la playlist" : "＋ Ajouter");
+    const button = element("button", queued.has(track.id) ? t("Dans la playlist") : t("＋ Ajouter"));
     button.type = "button";
     button.disabled = queued.has(track.id);
     button.onclick = async () => {
@@ -568,7 +587,7 @@ function renderCatalogue() {
     li.append(box, info);
     return li;
   });
-  if (!items.length) items.push(element("li", "Aucun résultat."));
+  if (!items.length) items.push(element("li", t("Aucun résultat.")));
   $("catalogueTracks").replaceChildren(...items);
   $("catalogueMore").hidden = found.length <= catalogueLimit;
 }
@@ -647,7 +666,7 @@ setInterval(followLyrics, 200);
 let wakeLock = null;
 $("partyOpen").addEventListener("click", () => {
   $("qr").src = address("/api/qr");
-  $("partyCode").textContent = "Code " + code;
+  $("partyCode").textContent = t("Code ") + code;
   $("party").hidden = false;
   lyricsSong = "";
   // Both are optional: not every browser allows them.
@@ -775,14 +794,14 @@ $("volume").addEventListener("input", () => {
   try { localStorage.setItem("jam-volume", $("volume").value); } catch (e) {}
 });
 player.addEventListener("error", () => {
-  if (listening) $("message").textContent = "Cet appareil n'arrive pas à lire ce morceau.";
+  if (listening) $("message").textContent = t("Cet appareil n'arrive pas à lire ce morceau.");
 });
 
 function setListening(on) {
   anchors = [];
   listening = on;
   playingId = "";
-  $("listen").textContent = on ? "⏹ Arrêter l'écoute" : "🎧 Écouter sur cet appareil";
+  $("listen").textContent = on ? t("⏹ Arrêter l'écoute") : t("🎧 Écouter sur cet appareil");
   $("sync").hidden = !on;
   if (!on) {
     player.pause();
@@ -795,7 +814,7 @@ $("listen").addEventListener("click", () => {
   follow();
 });
 $("offset").addEventListener("input", () => {
-  $("offsetText").textContent = "Décalage : " + $("offset").value + " ms (avance si tu es en retard)";
+  $("offsetText").textContent = t("Décalage : ") + $("offset").value + t(" ms (avance si tu es en retard)");
   try { localStorage.setItem("jam-offset", $("offset").value); } catch (e) {}
 });
 
@@ -838,28 +857,28 @@ async function refresh() {
     try {
       const status = await update();
       if (status === 200) {
-        if ($("message").textContent === "Connexion au Jam perdue…") $("message").textContent = "";
+        if ($("message").textContent === t("Connexion au Jam perdue…")) $("message").textContent = "";
       } else {
         // The host started another Jam.
         token = null;
         setListening(false);
         show(false);
-        $("message").textContent = status === 403 ? "Ce Jam est terminé : rescanne le QR code ou tape le nouveau code." : "";
+        $("message").textContent = status === 403 ? t("Ce Jam est terminé : rescanne le QR code ou tape le nouveau code.") : "";
       }
     } catch (e) {
-      $("message").textContent = "Connexion au Jam perdue…";
+      $("message").textContent = t("Connexion au Jam perdue…");
     }
   }
   setTimeout(refresh, 1000);
 }
 
 const results = {
-  ADDED: "Ajouté à la playlist.",
-  NOT_AUDIO: "Ce fichier n'est pas un audio lisible (mp3, m4a, aac, flac, ogg, opus, wav).",
-  TOO_BIG: "Fichier trop gros (100 Mo maximum).",
-  FULL: "Plus de place sur le téléphone de l'hôte.",
-  LIMIT: "Tu as atteint la limite de 30 morceaux.",
-  FAILED: "L'envoi a échoué, réessaie."
+  ADDED: t("Ajouté à la playlist."),
+  NOT_AUDIO: t("Ce fichier n'est pas un audio lisible (mp3, m4a, aac, flac, ogg, opus, wav)."),
+  TOO_BIG: t("Fichier trop gros (100 Mo maximum)."),
+  FULL: t("Plus de place sur le téléphone de l'hôte."),
+  LIMIT: t("Tu as atteint la limite de 30 morceaux."),
+  FAILED: t("L'envoi a échoué, réessaie.")
 };
 
 // Sends one file; the answer is the result's name.
@@ -888,14 +907,14 @@ $("file").addEventListener("change", async () => {
   let added = 0;
   const failures = [];
   for (const [i, file] of files.entries()) {
-    $("upload").textContent = "Envoi " + (i + 1) + "/" + files.length + " : " + file.name;
+    $("upload").textContent = t("Envoi ") + (i + 1) + "/" + files.length + t(" : ") + file.name;
     const result = await send(file, part => { $("progress").value = (i + part) / files.length; });
     if (result === "ADDED") added++;
-    else failures.push(file.name + " : " + results[result]);
+    else failures.push(file.name + t(" : ") + results[result]);
     if (result === "LIMIT" || result === "FULL") break;
   }
   $("upload").textContent = "";
-  toast([added ? added + (added > 1 ? " morceaux ajoutés." : " morceau ajouté.") : "", ...failures].join(" "));
+  toast([added ? added + t(added > 1 ? " morceaux ajoutés." : " morceau ajouté.") : "", ...failures].join(" "));
   $("progress").hidden = true;
   $("progress").value = 0;
   $("file").disabled = false;
@@ -933,7 +952,7 @@ $("join").addEventListener("submit", async event => {
       body: new URLSearchParams({ code, name: $("name").value })
     });
     if (!response.ok) {
-      $("message").textContent = "Impossible de rejoindre : vérifie le code et le pseudo.";
+      $("message").textContent = t("Impossible de rejoindre : vérifie le code et le pseudo.");
       return;
     }
     token = (await response.json()).token;
@@ -944,9 +963,9 @@ $("join").addEventListener("submit", async event => {
     $("messages").replaceChildren();
     await update();
     $("message").textContent = "";
-    toast("✅ Tu as rejoint le Jam");
+    toast(t("✅ Tu as rejoint le Jam"));
   } catch (e) {
-    $("message").textContent = "Connexion au Jam impossible.";
+    $("message").textContent = t("Connexion au Jam impossible.");
   }
 });
 

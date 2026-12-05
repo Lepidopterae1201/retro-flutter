@@ -155,6 +155,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       counter.begin(item, item?.duration ?? Duration.zero);
   static const _saved = 'queue';
 
+  // Kept apart from the queue: they outlast it.
+  static const _shuffled = 'shuffle';
+  static const _repeated = 'repeat';
+
   bool shuffle = false;
 
   /// The order before shuffling, to come back to it.
@@ -216,19 +220,22 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   Future<void> playAll(
     List<MediaItem> items, {
     int index = 0,
-    bool shuffle = false,
+    bool? shuffle,
     bool play = true,
   }) async {
     if (items.isEmpty) return;
     _remember();
     station = null;
-    this.shuffle = shuffle;
+    // A given order is for this queue only; asking for shuffle is a choice.
+    if (shuffle == true) await _keepShuffle(true);
+    final mixed = shuffle ?? await _chosenShuffle();
+    this.shuffle = mixed;
     _original = [for (final i in items) i.id];
-    final ordered = shuffle ? shuffled(items, index) : items;
+    final ordered = mixed ? shuffled(items, index) : items;
     await _rebuild(
       () => player.setAudioSources(
         ordered.map(_source).toList(),
-        initialIndex: shuffle ? 0 : index,
+        initialIndex: mixed ? 0 : index,
         initialPosition: spoken?.position(items[index].id),
       ),
     );
@@ -251,6 +258,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final items = queue.value;
     final index = player.currentIndex;
     shuffle = !shuffle;
+    await _keepShuffle(shuffle);
     if (items.isEmpty || index == null) return _publish();
     final current = items[index];
     final List<MediaItem> target;
@@ -275,6 +283,17 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
         target.sublist(at + 1).map(_source).toList(),
       );
     });
+  }
+
+  Future<void> _keepShuffle(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_shuffled, value);
+
+  Future<bool> _chosenShuffle() async =>
+      (await SharedPreferences.getInstance()).getBool(_shuffled) ?? shuffle;
+
+  /// Back to the chosen shuffle, after a queue that had to keep its order.
+  Future<void> recallShuffle() async {
+    if (await _chosenShuffle() != shuffle) await toggleShuffle();
   }
 
   Future<void> playNext(MediaItem item) => playNextAll([item]);
@@ -333,6 +352,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   /// Brings the last queue back, paused. Files that disappeared are dropped.
   Future<void> restore() async {
     final preferences = await SharedPreferences.getInstance();
+    // The choices come back even without a queue to restore.
+    shuffle = preferences.getBool(_shuffled) ?? shuffle;
+    final repeat = preferences.getInt(_repeated);
+    if (repeat != null) await player.setLoopMode(LoopMode.values[repeat]);
+    _publish();
     final text = preferences.getString(_saved);
     if (text == null || queue.value.isNotEmpty) return;
     try {
@@ -354,9 +378,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       final items = all.where((i) => File(i.id).existsSync()).toList();
       if (items.isEmpty) return;
       final found = items.indexWhere((i) => i.id == current);
-      shuffle = saved['shuffle'] as bool? ?? false;
+      shuffle = saved['shuffle'] as bool? ?? shuffle;
       _original = [...?(saved['original'] as List?)?.cast<String>()];
-      await player.setLoopMode(LoopMode.values[saved['repeat'] as int? ?? 0]);
+      if (repeat == null) {
+        await player.setLoopMode(LoopMode.values[saved['repeat'] as int? ?? 0]);
+      }
       await _rebuild(
         () => player.setAudioSources(
           items.map(_source).toList(),
@@ -409,6 +435,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       LoopMode.all => LoopMode.one,
       LoopMode.one => LoopMode.off,
     });
+    await (await SharedPreferences.getInstance()).setInt(
+      _repeated,
+      player.loopMode.index,
+    );
     await save();
   }
 

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -21,7 +22,7 @@ void editTags(BuildContext context, App app, List<Song> songs) {
   final editable = songs.where((s) => canEdit(s.path)).toList();
   if (editable.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Seuls les MP3 et M4A sont modifiables')),
+      SnackBar(content: Text(tr('Seuls les MP3 et M4A sont modifiables'))),
     );
     return;
   }
@@ -83,7 +84,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
       try {
         all.add(readFields(song.path));
       } catch (e) {
-        error = '${p.basename(song.path)} : $e';
+        error = tr('{0} : {1}', [p.basename(song.path), e]);
       }
       await Future<void>.delayed(Duration.zero);
       if (!mounted) return;
@@ -117,8 +118,8 @@ class _TagEditorPageState extends State<TagEditorPage> {
     if (!single &&
         !await confirm(
           context,
-          'Écrire dans ${widget.songs.length} fichiers ?',
-          'Écrire',
+          tr('Écrire dans {0} fichiers ?', [widget.songs.length]),
+          tr('Écrire'),
         )) {
       return;
     }
@@ -161,7 +162,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
           change.fields[Field.artist] ?? song.artist,
         );
       } catch (e) {
-        failure = '${p.basename(song.path)} : $e';
+        failure = tr('{0} : {1}', [p.basename(song.path), e]);
       }
     }
     await app.library.rescan();
@@ -169,8 +170,12 @@ class _TagEditorPageState extends State<TagEditorPage> {
       SnackBar(
         content: Text(
           failure == null
-              ? 'Fichiers modifiés : $done'
-              : 'Modifiés : $done sur ${widget.songs.length}. $failure',
+              ? tr('Fichiers modifiés : {0}', [done])
+              : tr('Modifiés : {0} sur {1}. {2}', [
+                  done,
+                  widget.songs.length,
+                  failure,
+                ]),
         ),
       ),
     );
@@ -186,7 +191,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
   void _setCover(Uint8List bytes) {
     final png = bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
     final jpeg = bytes.length > 4 && bytes[0] == 0xff && bytes[1] == 0xd8;
-    if (!png && !jpeg) return _say('Image JPEG ou PNG attendue');
+    if (!png && !jpeg) return _say(tr('Image JPEG ou PNG attendue'));
     if (!mounted) return;
     setState(() {
       cover = bytes;
@@ -224,7 +229,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
             height: 200,
             child: Center(
               child: Text(
-                result.hasError ? '${result.error}' : 'Rien trouvé',
+                result.hasError ? '${result.error}' : tr('Rien trouvé'),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -272,7 +277,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
   Future<void> _searchCover() async {
     final song = widget.songs.first;
     final chosen = await _choose(
-      'Pochettes (Cover Art Archive)',
+      tr('Pochettes (Cover Art Archive)'),
       searchCovers(
         _known(Field.album, song.album),
         single ? _known(Field.title, song.title) : '',
@@ -295,7 +300,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
     try {
       _setCover(await download(chosen.image));
     } catch (e) {
-      if (mounted) _say('Pochette indisponible');
+      if (mounted) _say(tr('Pochette indisponible'));
     }
   }
 
@@ -311,11 +316,11 @@ class _TagEditorPageState extends State<TagEditorPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            single ? 'Modifier les tags' : count(widget.songs.length),
+            single ? tr('Modifier les tags') : count(widget.songs.length),
           ),
           actions: [
             IconButton(
-              tooltip: 'Enregistrer dans le fichier',
+              tooltip: tr('Enregistrer dans le fichier'),
               icon: const Icon(Icons.save),
               onPressed: loading || writing || error != null ? null : _save,
             ),
@@ -344,18 +349,18 @@ class _TagEditorPageState extends State<TagEditorPage> {
                             children: [
                               TextButton(
                                 onPressed: _pickCover,
-                                child: const Text('Choisir une image'),
+                                child: Text(tr('Choisir une image')),
                               ),
                               TextButton(
                                 onPressed: _searchCover,
-                                child: const Text('Chercher en ligne'),
+                                child: Text(tr('Chercher en ligne')),
                               ),
                               TextButton(
                                 onPressed: () => setState(() {
                                   cover = null;
                                   removeCover = true;
                                 }),
-                                child: const Text('Retirer la pochette'),
+                                child: Text(tr('Retirer la pochette')),
                               ),
                             ],
                           ),
@@ -366,7 +371,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
                       OutlinedButton.icon(
                         onPressed: _searchTags,
                         icon: const Icon(Icons.travel_explore),
-                        label: const Text('Compléter avec MusicBrainz'),
+                        label: Text(tr('Compléter avec MusicBrainz')),
                       ),
                     for (final field in shown)
                       Padding(
@@ -376,7 +381,7 @@ class _TagEditorPageState extends State<TagEditorPage> {
                           decoration: InputDecoration(
                             labelText: field.label,
                             hintText: mixed.contains(field)
-                                ? 'Valeurs différentes : inchangées'
+                                ? tr('Valeurs différentes : inchangées')
                                 : null,
                             floatingLabelBehavior: mixed.contains(field)
                                 ? FloatingLabelBehavior.always

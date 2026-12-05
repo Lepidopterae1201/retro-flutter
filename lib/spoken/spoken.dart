@@ -112,6 +112,16 @@ class Spoken extends ChangeNotifier {
     if (_positions.remove(_key(path)) != null) _savePositions();
   }
 
+  /// Everything, in the shape a backup is read.
+  String export() => jsonEncode({
+    'folders': [for (final f in folders) _path(f)],
+    'files': [for (final f in files) _path(f)],
+    'excluded': [for (final f in excluded) _path(f)],
+    'speed': speed,
+    'musicSpeed': musicSpeed,
+    'positions': {for (final e in _positions.entries) _path(e.key): e.value},
+  });
+
   /// Adds what a backup of the Android application holds; what is here wins.
   /// [local] finds the file here. Tells how many positions were added.
   int restore(String json, String Function(String) local) {
@@ -125,6 +135,9 @@ class Spoken extends ChangeNotifier {
       if (!files.contains(path)) excluded.add(path);
     }
     if (speed == 1) speed = ((data['speed'] ?? 1) as num).toDouble();
+    if (musicSpeed == 1) {
+      musicSpeed = ((data['musicSpeed'] ?? 1) as num).toDouble();
+    }
     var added = 0;
     final positions = (data['positions'] ?? {}) as Map<String, dynamic>;
     for (final MapEntry(:key, :value) in positions.entries) {

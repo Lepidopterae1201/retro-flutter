@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart' hide Action;
 
@@ -121,22 +122,31 @@ List<Action<K>> songActions<K>(
   List<MediaItem> items(List<K> chosen) => songs(chosen).map(itemOf).toList();
   return [
     Action(
-      'Ajouter à une playlist',
+      tr('Ajouter à une playlist'),
       (chosen) => addToPlaylist(context, app, songs(chosen)),
       icon: Icons.playlist_add,
     ),
-    Action('Lire', (chosen) => app.handler.playAll(items(chosen))),
-    Action('Lire ensuite', (chosen) => app.handler.playNextAll(items(chosen))),
-    Action('Ajouter à la file', (chosen) => app.handler.addAll(items(chosen))),
+    Action(tr('Lire'), (chosen) => app.handler.playAll(items(chosen))),
     Action(
-      'Livre audio / podcast',
+      tr('Lire ensuite'),
+      (chosen) => app.handler.playNextAll(items(chosen)),
+    ),
+    Action(
+      tr('Ajouter à la file'),
+      (chosen) => app.handler.addAll(items(chosen)),
+    ),
+    Action(
+      tr('Livre audio / podcast'),
       (c) => app.spoken.toggle(songs(c).map((s) => s.path).toList()),
     ),
-    Action('Modifier les fichiers', (c) => editTags(context, app, songs(c))),
-    Action('Ajouter un tag', (c) => tagSongs(context, app, songs(c))),
-    Action('Retirer un tag', (c) => untagSongs(context, app, songs(c))),
-    Action('Commenter', (c) => commentSongs(context, app, songs(c))),
-    Action('Séparateurs d’artistes', (chosen) {
+    Action(
+      tr('Modifier les fichiers'),
+      (c) => editTags(context, app, songs(c)),
+    ),
+    Action(tr('Ajouter un tag'), (c) => tagSongs(context, app, songs(c))),
+    Action(tr('Retirer un tag'), (c) => untagSongs(context, app, songs(c))),
+    Action(tr('Commenter'), (c) => commentSongs(context, app, songs(c))),
+    Action(tr('Séparateurs d’artistes'), (chosen) {
       final names = {
         for (final s in songs(chosen)) ...credits(s.artist, s.title),
       };
@@ -215,7 +225,7 @@ class SongList extends StatelessWidget {
             shuffle: true,
           ),
           icon: const Icon(Icons.shuffle),
-          label: const Text('Aléatoire'),
+          label: Text(tr('Aléatoire')),
         ),
       ],
     ),
@@ -274,14 +284,14 @@ class SongList extends StatelessWidget {
       actions: [
         ...songActions<Song>(page, app, (chosen) => chosen),
         if (canHide)
-          Action('Masquer de la bibliothèque', (chosen) {
+          Action(tr('Masquer de la bibliothèque'), (chosen) {
             for (final song in chosen) {
               app.filters.hide(song.path);
             }
           }),
         if (onRemove != null)
           Action(
-            'Retirer de la playlist',
+            tr('Retirer de la playlist'),
             (chosen) => chosen.forEach(onRemove!),
           ),
       ],
@@ -327,15 +337,15 @@ class SongMenu extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: () => app.handler.playNext(itemOf(song)),
-          child: const Text('Lire ensuite'),
+          child: Text(tr('Lire ensuite')),
         ),
         PopupMenuItem(
           value: () => app.handler.addQueueItem(itemOf(song)),
-          child: const Text('Ajouter à la file'),
+          child: Text(tr('Ajouter à la file')),
         ),
         PopupMenuItem(
           value: () => addToPlaylist(page, app, [song]),
-          child: const Text('Ajouter à une playlist'),
+          child: Text(tr('Ajouter à une playlist')),
         ),
         PopupMenuItem(
           value: () => Navigator.push(
@@ -349,27 +359,27 @@ class SongMenu extends StatelessWidget {
               ),
             ),
           ),
-          child: const Text('Tags, commentaires, marqueurs'),
+          child: Text(tr('Tags, commentaires, marqueurs')),
         ),
         PopupMenuItem(
           value: () => editTags(page, app, [song]),
-          child: const Text('Modifier le fichier'),
+          child: Text(tr('Modifier le fichier')),
         ),
         PopupMenuItem(
           value: () => openCut(page, app, song),
-          child: const Text('Découper'),
+          child: Text(tr('Découper')),
         ),
         PopupMenuItem(
           value: () => app.spoken.toggle([song.path]),
           child: MarkedLabel(
-            'Livre audio / podcast',
+            tr('Livre audio / podcast'),
             marked: app.spoken.isSpoken(song.path),
           ),
         ),
         if (onRemove != null)
           PopupMenuItem(
             value: () => onRemove!(song),
-            child: const Text('Retirer de la playlist'),
+            child: Text(tr('Retirer de la playlist')),
           ),
       ],
     );

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../ui/common.dart';
@@ -90,12 +91,12 @@ class _RadioPageState extends State<RadioPage> {
           await app.handler.playStation(station);
         } catch (_) {
           messenger.showSnackBar(
-            const SnackBar(content: Text('Cette radio ne répond pas')),
+            SnackBar(content: Text(tr('Cette radio ne répond pas'))),
           );
         }
       },
       trailing: IconButton(
-        tooltip: kept ? 'Retirer des favoris' : 'Ajouter aux favoris',
+        tooltip: kept ? tr('Retirer des favoris') : tr('Ajouter aux favoris'),
         icon: Icon(kept ? Icons.favorite : Icons.favorite_border),
         onPressed: () => app.favourites.toggle(station),
       ),
@@ -119,17 +120,17 @@ class _RadioPageState extends State<RadioPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _field(name, 'Nom de la radio'),
+              _field(name, tr('Nom de la radio')),
               Row(
                 children: [
-                  Expanded(child: _field(genre, 'Genre (en anglais)')),
+                  Expanded(child: _field(genre, tr('Genre (en anglais)'))),
                   const SizedBox(width: 16),
                   DropdownButton<String>(
                     value: country,
                     onChanged: (code) => setState(() => country = code!),
                     items: [
                       for (final MapEntry(:key, :value) in _countries.entries)
-                        DropdownMenuItem(value: key, child: Text(value)),
+                        DropdownMenuItem(value: key, child: Text(tr(value))),
                     ],
                   ),
                 ],
@@ -138,15 +139,15 @@ class _RadioPageState extends State<RadioPage> {
               FilledButton.icon(
                 onPressed: _search,
                 icon: const Icon(Icons.search),
-                label: const Text('Chercher'),
+                label: Text(tr('Chercher')),
               ),
             ],
           ),
         ),
         if (results == null) ...[
-          const ListTile(title: Text('Favoris')),
+          ListTile(title: Text(tr('Favoris'))),
           if (widget.app.favourites.all.isEmpty)
-            const ListTile(subtitle: Text('Aucune radio favorite')),
+            ListTile(subtitle: Text(tr('Aucune radio favorite'))),
           for (final s in widget.app.favourites.all) _station(s),
         ] else
           FutureBuilder(
@@ -156,18 +157,18 @@ class _RadioPageState extends State<RadioPage> {
               return Column(
                 children: [
                   ListTile(
-                    title: const Text('Résultats'),
+                    title: Text(tr('Résultats')),
                     trailing: TextButton(
                       onPressed: () => setState(() => results = null),
-                      child: const Text('Favoris'),
+                      child: Text(tr('Favoris')),
                     ),
                   ),
                   if (found.connectionState != ConnectionState.done)
                     const CircularProgressIndicator()
                   else if (found.hasError)
-                    const Text('Recherche impossible')
+                    Text(tr('Recherche impossible'))
                   else if (list.isEmpty)
-                    const Text('Aucune radio trouvée'),
+                    Text(tr('Aucune radio trouvée')),
                   for (final s in list) _station(s),
                 ],
               );

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
@@ -121,98 +122,104 @@ class _TvPageState extends State<TvPage> {
     const grey = TextStyle(color: Colors.white70);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      body: Semantics(
+        onTapHint: tr('Fermer l’écran télé'),
         onTap: () => Navigator.pop(context),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: FutureBuilder(
-                              key: ValueKey(item?.id),
-                              future: item == null ? null : Covers.of(item.id),
-                              builder: (context, found) => found.data == null
-                                  ? const Icon(
-                                      Icons.music_note,
-                                      size: 120,
-                                      color: Colors.white24,
-                                    )
-                                  : Image.memory(found.data!),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(context),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: FutureBuilder(
+                                key: ValueKey(item?.id),
+                                future: item == null
+                                    ? null
+                                    : Covers.of(item.id),
+                                builder: (context, found) => found.data == null
+                                    ? const Icon(
+                                        Icons.music_note,
+                                        size: 120,
+                                        color: Colors.white24,
+                                      )
+                                    : Image.memory(found.data!),
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          item?.title ?? 'La playlist est vide',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(item?.artist ?? '', maxLines: 1, style: grey),
-                        if (next != null)
                           Text(
-                            'Ensuite : ${next.title}',
+                            item?.title ?? tr('La playlist est vide'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: grey,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(child: _lyrics()),
-                  const SizedBox(width: 24),
-                  SizedBox(
-                    width: 160,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        for (final m
-                            in current?.chat.messages.reversed
-                                    .take(4)
-                                    .toList()
-                                    .reversed ??
-                                const Iterable<JamMessage>.empty())
-                          Text(
-                            '${m.name} : ${m.text}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: grey,
-                          ),
-                        const SizedBox(height: 16),
-                        if (link != null) ...[
-                          QrPicture(link, size: 140),
-                          Text('Code ${current?.code}', style: grey),
+                          Text(item?.artist ?? '', maxLines: 1, style: grey),
+                          if (next != null)
+                            Text(
+                              tr('Ensuite : {0}', [next.title]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: grey,
+                            ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            for (final (key, emoji, x) in floating)
-              Positioned.fill(
-                key: key,
-                child: IgnorePointer(
-                  child: Ghost(
-                    emoji,
-                    x,
-                    () => floating.removeWhere((f) => f.$1 == key),
-                  ),
+                    const SizedBox(width: 24),
+                    Expanded(child: _lyrics()),
+                    const SizedBox(width: 24),
+                    SizedBox(
+                      width: 160,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          for (final m
+                              in current?.chat.messages.reversed
+                                      .take(4)
+                                      .toList()
+                                      .reversed ??
+                                  const Iterable<JamMessage>.empty())
+                            Text(
+                              tr('{0} : {1}', [m.name, m.text]),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: grey,
+                            ),
+                          const SizedBox(height: 16),
+                          if (link != null) ...[
+                            QrPicture(link, size: 140),
+                            Text(tr('Code {0}', [current?.code]), style: grey),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              for (final (key, emoji, x) in floating)
+                Positioned.fill(
+                  key: key,
+                  child: IgnorePointer(
+                    child: Ghost(
+                      emoji,
+                      x,
+                      () => floating.removeWhere((f) => f.$1 == key),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

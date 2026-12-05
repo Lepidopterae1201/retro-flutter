@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
@@ -25,11 +26,11 @@ Future<bool> confirm(BuildContext context, String title, String detail) async =>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Supprimer'),
+            child: Text(tr('Supprimer')),
           ),
         ],
       ),
@@ -46,11 +47,11 @@ Future<String?> askTag(BuildContext context, App app) async {
       : await showDialog<String>(
           context: context,
           builder: (context) => SimpleDialog(
-            title: const Text('Ajouter un tag'),
+            title: Text(tr('Ajouter un tag')),
             children: [
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, ''),
-                child: const Text('Nouveau tag…'),
+                child: Text(tr('Nouveau tag…')),
               ),
               for (final tag in tags)
                 SimpleDialogOption(
@@ -61,11 +62,11 @@ Future<String?> askTag(BuildContext context, App app) async {
           ),
         );
   if (chosen != '' || !context.mounted) return chosen;
-  return askName(context, 'Nouveau tag');
+  return askName(context, tr('Nouveau tag'));
 }
 
 Future<String?> askComment(BuildContext context, [String initial = '']) =>
-    askName(context, 'Commentaire', initial, 'Texte', true);
+    askName(context, tr('Commentaire'), initial, tr('Texte'), true);
 
 /// Asks which signs separate the artists of [names] and shows the result
 /// before applying it.
@@ -82,7 +83,7 @@ Future<void> editSeparators(
       builder: (context, update) {
         final result = {for (final n in names) ...split(n, typed)};
         return AlertDialog(
-          title: const Text('Séparateurs d’artistes'),
+          title: Text(tr('Séparateurs d’artistes')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -90,9 +91,9 @@ Future<void> editSeparators(
               children: [
                 TextFormField(
                   initialValue: typed,
-                  decoration: const InputDecoration(
-                    labelText: 'Séparés par des espaces, ex. & ,',
-                    helperText: 'Vide : ne jamais séparer',
+                  decoration: InputDecoration(
+                    labelText: tr('Séparés par des espaces, ex. & ,'),
+                    helperText: tr('Vide : ne jamais séparer'),
                   ),
                   onChanged: (v) => update(() => typed = v),
                 ),
@@ -104,15 +105,15 @@ Future<void> editSeparators(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Par défaut'),
+              child: Text(tr('Par défaut')),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Appliquer'),
+              child: Text(tr('Appliquer')),
             ),
           ],
         );
@@ -127,7 +128,7 @@ Future<void> tagSongs(BuildContext context, App app, List<Song> songs) async {
   final name = await askTag(context, app);
   if (name == null) return;
   await app.annotations.addTag(name, songs.map((s) => s.path));
-  _say(messenger, 'Tag ajouté');
+  _say(messenger, tr('Tag ajouté'));
 }
 
 Future<void> untagSongs(BuildContext context, App app, List<Song> songs) async {
@@ -140,12 +141,12 @@ Future<void> untagSongs(BuildContext context, App app, List<Song> songs) async {
   final tags = (await app.annotations.watchTags().first)
       .where((t) => used.contains(t.id))
       .toList();
-  if (tags.isEmpty) return _say(messenger, 'Aucun tag à retirer');
+  if (tags.isEmpty) return _say(messenger, tr('Aucun tag à retirer'));
   if (!context.mounted) return;
   final tag = await showDialog<Tag>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: const Text('Retirer un tag'),
+      title: Text(tr('Retirer un tag')),
       children: [
         for (final tag in tags)
           SimpleDialogOption(
@@ -169,7 +170,7 @@ Future<void> commentSongs(
   final body = await askComment(context);
   if (body == null) return;
   await app.annotations.addComment(songs.map((s) => s.path), body);
-  _say(messenger, 'Commentaire ajouté');
+  _say(messenger, tr('Commentaire ajouté'));
 }
 
 /// Tags, comments, markers and artists of one song.
@@ -203,7 +204,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
     trailing: add == null
         ? null
         : IconButton(
-            tooltip: 'Ajouter',
+            tooltip: tr('Ajouter'),
             onPressed: add,
             icon: const Icon(Icons.add),
           ),
@@ -214,13 +215,13 @@ class _SongNotesPageState extends State<SongNotesPage> {
     final done = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Marqueur'),
+        title: Text(tr('Marqueur')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(
               initialValue: label,
-              decoration: const InputDecoration(labelText: 'Nom'),
+              decoration: InputDecoration(labelText: tr('Nom')),
               onChanged: (v) => label = v,
             ),
             TextFormField(
@@ -233,7 +234,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -245,7 +246,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
     if (done != true || !mounted) return;
     final position = parseMarker(at);
     if (position == null) {
-      return _say(ScaffoldMessenger.of(context), 'Temps invalide');
+      return _say(ScaffoldMessenger.of(context), tr('Temps invalide'));
     }
     await notes.editMarker(
       marker.copyWith(
@@ -269,14 +270,16 @@ class _SongNotesPageState extends State<SongNotesPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: 'Modifier',
+          tooltip: tr('Modifier'),
           onPressed: edit,
           icon: const Icon(Icons.edit),
         ),
         IconButton(
-          tooltip: 'Supprimer',
+          tooltip: tr('Supprimer'),
           onPressed: () async {
-            if (await confirm(context, 'Supprimer ?', title)) await delete();
+            if (await confirm(context, tr('Supprimer ?'), title)) {
+              await delete();
+            }
           },
           icon: const Icon(Icons.delete),
         ),
@@ -291,7 +294,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
         if (l.path == key) l.tag,
     };
     return [
-      _title('Tags', () async {
+      _title(tr('Tags'), () async {
         final name = await askTag(context, widget.app);
         if (name != null) await notes.addTag(name, [widget.path]);
       }),
@@ -327,7 +330,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
             ),
           ),
         ),
-        _title('Commentaires', () async {
+        _title(tr('Commentaires'), () async {
           final body = await askComment(context);
           if (body != null) await notes.addComment([widget.path], body);
         }),
@@ -350,12 +353,12 @@ class _SongNotesPageState extends State<SongNotesPage> {
         ),
         // A position only makes sense for the song being played.
         _title(
-          'Marqueurs',
+          tr('Marqueurs'),
           _current
               ? () => notes.addMarker(
                   widget.path,
                   widget.app.handler.player.position.inMilliseconds,
-                  'Marqueur',
+                  tr('Marqueur'),
                 )
               : null,
         ),
@@ -379,7 +382,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
             ],
           ),
         ),
-        _title('Artistes', null),
+        _title(tr('Artistes'), null),
         ListenableBuilder(
           listenable: widget.app.artists,
           builder: (context, _) => Column(
@@ -394,7 +397,7 @@ class _SongNotesPageState extends State<SongNotesPage> {
                     ).join(' • '),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Séparateurs',
+                    tooltip: tr('Séparateurs'),
                     icon: const Icon(Icons.edit),
                     onPressed: () =>
                         editSeparators(context, widget.app, [credit]),
@@ -427,9 +430,9 @@ class _TagsPageState extends State<TagsPage> {
 
   Future<void> _rename(Tag tag) async {
     final messenger = ScaffoldMessenger.of(context);
-    final name = await askName(context, 'Renommer', tag.name);
+    final name = await askName(context, tr('Renommer'), tag.name);
     if (name != null && !await notes.renameTag(tag.id, name)) {
-      _say(messenger, 'Ce tag existe déjà');
+      _say(messenger, tr('Ce tag existe déjà'));
     }
   }
 
@@ -451,13 +454,15 @@ class _TagsPageState extends State<TagsPage> {
                   .where((s) => tagged[s.path]?.containsAll(wanted) ?? false)
                   .toList();
         return Scaffold(
-          appBar: AppBar(title: const Text('Mes tags')),
+          appBar: AppBar(title: Text(tr('Mes tags'))),
           body: Column(
             children: [
               if (found.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('Aucun tag. Ajoutez-en avec le menu d’un titre.'),
+                  child: Text(
+                    tr('Aucun tag. Ajoutez-en avec le menu d’un titre.'),
+                  ),
                 ),
               ConstrainedBox(
                 constraints: BoxConstraints(
@@ -480,7 +485,7 @@ class _TagsPageState extends State<TagsPage> {
                             onDeleted: () async {
                               if (await confirm(
                                 context,
-                                'Supprimer le tag ?',
+                                tr('Supprimer le tag ?'),
                                 tag.name,
                               )) {
                                 await notes.deleteTag(tag.id);
@@ -493,7 +498,7 @@ class _TagsPageState extends State<TagsPage> {
                 ),
               ),
               if (wanted.isNotEmpty && songs.isEmpty)
-                Text('${count(0)} avec tous ces tags'),
+                Text(tr('{0} avec tous ces tags', [count(0)])),
               Expanded(child: SongList(widget.app, songs)),
             ],
           ),

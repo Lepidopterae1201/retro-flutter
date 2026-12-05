@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 /// Something that can be done with all the chosen items.
@@ -66,13 +67,13 @@ class _SelectableState<K> extends State<Selectable<K>> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Annuler la sélection',
+                    tooltip: tr('Annuler la sélection'),
                     onPressed: _clear,
                     icon: const Icon(Icons.close),
                   ),
                   Expanded(child: Text('${chosen.length}')),
                   IconButton(
-                    tooltip: 'Tout sélectionner',
+                    tooltip: tr('Tout sélectionner'),
                     onPressed: () =>
                         setState(() => picked.addAll(widget.items)),
                     icon: const Icon(Icons.select_all),

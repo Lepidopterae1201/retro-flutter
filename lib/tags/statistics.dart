@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
@@ -11,9 +12,10 @@ enum _Period {
   year('Année', 365),
   all('Tout', 0);
 
-  const _Period(this.label, this.days);
+  const _Period(this._label, this.days);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final int days;
 }
 
@@ -106,7 +108,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 if (n > 0) Text('$n', style: small),
                 Container(width: 20, height: 120 * n / most, color: color),
                 Text(
-                  byMonth ? _months[day.month - 1] : '${day.day}/${day.month}',
+                  byMonth
+                      ? tr(_months[day.month - 1])
+                      : '${day.day}/${day.month}',
                   style: small,
                 ),
               ],
@@ -151,7 +155,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
               }),
             ),
           ChoiceChip(
-            label: const Text('Dates…'),
+            label: Text(tr('Dates…')),
             selected: picked != null,
             onSelected: (_) => _pick(),
           ),
@@ -162,7 +166,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
       return ListView(
         children: [
           chips,
-          const Center(child: Text('Aucune écoute sur cette période.')),
+          Center(child: Text(tr('Aucune écoute sur cette période.'))),
         ],
       );
     }
@@ -185,30 +189,32 @@ class _StatisticsPageState extends State<StatisticsPage> {
       children: [
         chips,
         ListTile(
-          title: Text('${shown.length} écoute(s)'),
-          subtitle: Text('Environ ${time(heard)}'),
+          title: Text(tr('{0} écoute(s)', [shown.length])),
+          subtitle: Text(tr('Environ {0}', [time(heard)])),
         ),
         _timeline(timeline(shown.map(at), from, to, byMonth: byMonth), byMonth),
         ..._ranking(
-          'Titres',
+          tr('Titres'),
           top(shown.map((l) => '${l.title} · ${l.artist}')),
         ),
         ..._ranking(
-          'Artistes',
+          tr('Artistes'),
           top(shown.expand((l) => split(l.artist, l.title))),
         ),
         ..._ranking(
-          'Genres',
+          tr('Genres'),
           top(
             shown.map((l) {
               final genre = genres[widget.app.annotations.path(l.path)];
-              return genre == null || genre.isEmpty ? 'Genre inconnu' : genre;
+              return genre == null || genre.isEmpty
+                  ? tr('Genre inconnu')
+                  : genre;
             }),
           ),
         ),
         ListTile(
           title: Text(
-            'Dernières écoutes',
+            tr('Dernières écoutes'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
@@ -222,13 +228,13 @@ class _StatisticsPageState extends State<StatisticsPage> {
           onPressed: () async {
             if (await confirm(
               context,
-              'Effacer les statistiques ?',
-              'Toutes les écoutes seront oubliées.',
+              tr('Effacer les statistiques ?'),
+              tr('Toutes les écoutes seront oubliées.'),
             )) {
               await widget.app.annotations.clearListens();
             }
           },
-          child: const Text('Effacer les statistiques'),
+          child: Text(tr('Effacer les statistiques')),
         ),
       ],
     );

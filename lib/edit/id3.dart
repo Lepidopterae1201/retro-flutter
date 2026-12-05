@@ -1,6 +1,7 @@
 /// ID3v2.3 and 2.4: frames that are not edited are copied byte for byte.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -38,7 +39,7 @@ class _Tag {
 int _synchsafe(Uint8List b, int at) {
   var value = 0;
   for (var i = at; i < at + 4; i++) {
-    if (b[i] > 0x7f) throw const FormatException('Taille de tag invalide');
+    if (b[i] > 0x7f) throw FormatException(tr('Taille de tag invalide'));
     value = value << 7 | b[i];
   }
   return value;
@@ -63,11 +64,11 @@ _Tag _parse(Uint8List file) {
   }
   final version = file[3], flags = file[5];
   if (version != 3 && version != 4) {
-    throw FormatException('ID3v2.$version non pris en charge');
+    throw FormatException(tr('ID3v2.{0} non pris en charge', [version]));
   }
   final size = _synchsafe(file, 6);
   final length = 10 + size + (version == 4 && flags & 0x10 != 0 ? 10 : 0);
-  if (length > file.length) throw const FormatException('Tag tronqué');
+  if (length > file.length) throw FormatException(tr('Tag tronqué'));
   var data = Uint8List.sublistView(file, 10, 10 + size);
   if (flags & 0x80 != 0) {
     // In 2.4 each frame says it itself.
@@ -85,7 +86,7 @@ _Tag _parse(Uint8List file) {
         : _synchsafe(data, at + 4);
     if (!RegExp(r'^[A-Z0-9]{4}$').hasMatch(id) ||
         at + 10 + count > data.length) {
-      throw const FormatException('Tag illisible');
+      throw FormatException(tr('Tag illisible'));
     }
     var frameFlags = data[at + 8] << 8 | data[at + 9];
     if (version == 4 && flags & 0x80 != 0) frameFlags |= 0x02;
@@ -94,7 +95,7 @@ _Tag _parse(Uint8List file) {
   }
   // Only padding may follow the last frame.
   if (data.skip(at).any((b) => b != 0)) {
-    throw const FormatException('Tag illisible');
+    throw FormatException(tr('Tag illisible'));
   }
   return _Tag(version, frames, length);
 }

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
@@ -48,16 +49,16 @@ class _TrialsPageState extends State<TrialsPage> {
     final title = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Titre écrit dans le fichier'),
+        title: Text(tr('Titre écrit dans le fichier')),
         content: TextField(controller: field, autofocus: true),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, field.text),
-            child: const Text('Écrire'),
+            child: Text(tr('Écrire')),
           ),
         ],
       ),
@@ -66,7 +67,7 @@ class _TrialsPageState extends State<TrialsPage> {
     try {
       writeTitle(File(song.path), title.trim());
       await widget.app.library.rescan();
-      say('Titre écrit');
+      say(tr('Titre écrit'));
     } catch (e) {
       say('$e');
     }
@@ -82,17 +83,17 @@ class _TrialsPageState extends State<TrialsPage> {
   Widget build(BuildContext context) {
     final imported = widget.app.library.importFolder.path;
     return Scaffold(
-      appBar: AppBar(title: const Text('Essais de faisabilité')),
+      appBar: AppBar(title: Text(tr('Essais de faisabilité'))),
       body: Column(
         children: [
           SwitchListTile(
-            title: const Text('Mini-serveur local'),
-            subtitle: Text(server.running ? address : 'Arrêté'),
+            title: Text(tr('Mini-serveur local')),
+            subtitle: Text(server.running ? address : tr('Arrêté')),
             value: server.running,
             onChanged: toggleServer,
           ),
           const Divider(),
-          const ListTile(title: Text('Titres importés : écrire un titre')),
+          ListTile(title: Text(tr('Titres importés : écrire un titre'))),
           Expanded(
             child: StreamBuilder(
               stream: widget.app.library.watchSongs(),

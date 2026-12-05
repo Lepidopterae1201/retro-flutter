@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -25,7 +26,7 @@ const _minimum = 500;
 void openCut(BuildContext context, App app, Song song) {
   if (!canEdit(song.path) || song.durationMs <= _minimum) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Seuls les MP3 et M4A se découpent')),
+      SnackBar(content: Text(tr('Seuls les MP3 et M4A se découpent'))),
     );
     return;
   }
@@ -156,7 +157,7 @@ class _CutPageState extends State<CutPage> {
       await _seek(heard >= plan.length ? 0 : heard);
       unawaited(player.play());
     } catch (_) {
-      _say('Lecture impossible');
+      _say(tr('Lecture impossible'));
     }
   }
 
@@ -190,15 +191,15 @@ class _CutPageState extends State<CutPage> {
     final replace = await showDialog<bool>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Enregistrer'),
+        title: Text(tr('Enregistrer')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Créer une copie'),
+            child: Text(tr('Créer une copie')),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remplacer l’original'),
+            child: Text(tr('Remplacer l’original')),
           ),
         ],
       ),
@@ -208,8 +209,10 @@ class _CutPageState extends State<CutPage> {
     if (replace &&
         !await confirm(
           context,
-          'Remplacer « ${p.basename(path)} » ? La partie coupée sera perdue.',
-          'Remplacer',
+          tr('Remplacer « {0} » ? La partie coupée sera perdue.', [
+            p.basename(path),
+          ]),
+          tr('Remplacer'),
         )) {
       return;
     }
@@ -243,14 +246,16 @@ class _CutPageState extends State<CutPage> {
       await app.library.rescan();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(replace ? 'Fichier remplacé' : 'Copie enregistrée'),
+          content: Text(
+            replace ? tr('Fichier remplacé') : tr('Copie enregistrée'),
+          ),
         ),
       );
       navigator.pop();
     } catch (e) {
       if (mounted) setState(() => busy = false);
       messenger.showSnackBar(
-        SnackBar(content: Text('Découpe impossible : $e')),
+        SnackBar(content: Text(tr('Découpe impossible : {0}', [e]))),
       );
     }
   }
@@ -262,12 +267,12 @@ class _CutPageState extends State<CutPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: '$label : 0,1 s plus tôt',
+            tooltip: tr('{0} : 0,1 s plus tôt', [label]),
             onPressed: () => move(value - 100),
             icon: const Icon(Icons.remove),
           ),
           IconButton(
-            tooltip: '$label : 0,1 s plus tard',
+            tooltip: tr('{0} : 0,1 s plus tard', [label]),
             onPressed: () => move(value + 100),
             icon: const Icon(Icons.add),
           ),
@@ -282,7 +287,7 @@ class _CutPageState extends State<CutPage> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Découper')),
+        appBar: AppBar(title: Text(tr('Découper'))),
         body: SafeArea(
           child: AbsorbPointer(
             absorbing: busy,
@@ -295,9 +300,9 @@ class _CutPageState extends State<CutPage> {
                 ),
                 const SizedBox(height: 16),
                 SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Garder')),
-                    ButtonSegment(value: true, label: Text('Retirer')),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(tr('Garder'))),
+                    ButtonSegment(value: true, label: Text(tr('Retirer'))),
                   ],
                   selected: {remove},
                   onSelectionChanged: (s) {
@@ -318,10 +323,10 @@ class _CutPageState extends State<CutPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _handle('Début', start, (v) {
+                    _handle(tr('Début'), start, (v) {
                       _select(min(v, end - _minimum), end);
                     }),
-                    _handle('Fin', end, (v) => _select(start, v)),
+                    _handle(tr('Fin'), end, (v) => _select(start, v)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -332,18 +337,19 @@ class _CutPageState extends State<CutPage> {
                 Slider(
                   value: heard.clamp(0, change.length).toDouble(),
                   max: max(change.length, 1).toDouble(),
+                  semanticFormatterCallback: (v) => _precise(v.round()),
                   onChanged: (v) => _seek(v.round()),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      tooltip: 'Reculer de 5 s',
+                      tooltip: tr('Reculer de 5 s'),
                       onPressed: () => _seek(heard - 5000),
                       icon: const Icon(Icons.replay_5),
                     ),
                     IconButton(
-                      tooltip: 'Écouter le résultat',
+                      tooltip: tr('Écouter le résultat'),
                       iconSize: 48,
                       onPressed: _play,
                       icon: Icon(
@@ -351,7 +357,7 @@ class _CutPageState extends State<CutPage> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Avancer de 5 s',
+                      tooltip: tr('Avancer de 5 s'),
                       onPressed: () => _seek(heard + 5000),
                       icon: const Icon(Icons.forward_5),
                     ),
@@ -366,7 +372,7 @@ class _CutPageState extends State<CutPage> {
                             ? _save
                             : null,
                         icon: const Icon(Icons.save),
-                        label: const Text('Enregistrer'),
+                        label: Text(tr('Enregistrer')),
                       ),
               ],
             ),

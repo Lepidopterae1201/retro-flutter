@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -24,7 +25,7 @@ class _FiltersPageState extends State<FiltersPage> {
     final folder = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Choisir un dossier'),
+        title: Text(tr('Choisir un dossier')),
         children: [
           for (final folder in found)
             SimpleDialogOption(
@@ -52,7 +53,7 @@ class _FiltersPageState extends State<FiltersPage> {
       title: Text(title),
       subtitle: folders.isEmpty ? Text(empty) : null,
       trailing: IconButton(
-        tooltip: 'Ajouter un dossier',
+        tooltip: tr('Ajouter un dossier'),
         onPressed: () => add(all, to),
         icon: const Icon(Icons.add),
       ),
@@ -63,7 +64,7 @@ class _FiltersPageState extends State<FiltersPage> {
         title: Text(p.basename(folder)),
         subtitle: Text(folder),
         trailing: IconButton(
-          tooltip: 'Retirer',
+          tooltip: tr('Retirer'),
           onPressed: () => widget.app.filters.forget(folder),
           icon: const Icon(Icons.close),
         ),
@@ -75,7 +76,7 @@ class _FiltersPageState extends State<FiltersPage> {
   Widget build(BuildContext context) {
     final filters = widget.app.filters;
     return Scaffold(
-      appBar: AppBar(title: const Text('Titres exclus')),
+      appBar: AppBar(title: Text(tr('Titres exclus'))),
       body: StreamBuilder(
         stream: songs,
         builder: (context, found) => ListenableBuilder(
@@ -87,17 +88,21 @@ class _FiltersPageState extends State<FiltersPage> {
             return ListView(
               children: [
                 ListTile(
-                  title: const Text('Durée minimale'),
+                  title: Text(tr('Durée minimale')),
                   subtitle: Text(
                     seconds == 0
-                        ? 'Aucune'
-                        : 'Les titres de moins de ${time(Duration(seconds: seconds))} sont masqués',
+                        ? tr('Aucune')
+                        : tr('Les titres de moins de {0} sont masqués', [
+                            time(Duration(seconds: seconds)),
+                          ]),
                   ),
                 ),
                 Slider(
                   value: seconds.toDouble().clamp(0, 300),
                   max: 300,
                   divisions: 60,
+                  semanticFormatterCallback: (v) =>
+                      time(Duration(seconds: v.round())),
                   label: time(Duration(seconds: seconds)),
                   onChanged: (v) => setState(() => dragged = v),
                   onChangeEnd: (v) {
@@ -106,32 +111,34 @@ class _FiltersPageState extends State<FiltersPage> {
                   },
                 ),
                 ListTile(
-                  title: Text('$left titre(s) exclu(s) sur ${all.length}'),
+                  title: Text(
+                    tr('{0} titre(s) exclu(s) sur {1}', [left, all.length]),
+                  ),
                 ),
                 const Divider(),
                 ...folderList(
-                  'Liste noire',
-                  'Aucun dossier exclu',
+                  tr('Liste noire'),
+                  tr('Aucun dossier exclu'),
                   filters.excluded,
                   all,
                   filters.exclude,
                 ),
                 ...folderList(
-                  'Liste blanche',
-                  'Vide : tous les dossiers comptent',
+                  tr('Liste blanche'),
+                  tr('Vide : tous les dossiers comptent'),
                   filters.allowed,
                   all,
                   filters.allow,
                 ),
                 ListTile(
-                  title: const Text('Titres masqués'),
-                  subtitle: filters.hidden.isEmpty ? const Text('Aucun') : null,
+                  title: Text(tr('Titres masqués')),
+                  subtitle: filters.hidden.isEmpty ? Text(tr('Aucun')) : null,
                 ),
                 for (final path in filters.hidden)
                   ListTile(
                     title: Text(p.basenameWithoutExtension(path)),
                     trailing: IconButton(
-                      tooltip: 'Réafficher',
+                      tooltip: tr('Réafficher'),
                       onPressed: () => filters.show(path),
                       icon: const Icon(Icons.visibility),
                     ),

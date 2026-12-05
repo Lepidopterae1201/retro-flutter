@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
@@ -13,9 +14,10 @@ enum PlaylistSort {
   year('Année'),
   duration('Durée');
 
-  const PlaylistSort(this.label);
+  const PlaylistSort(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static PlaylistSort of(String name) =>
       values.firstWhere((s) => s.name == name, orElse: () => manual);

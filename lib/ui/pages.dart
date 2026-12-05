@@ -1,13 +1,17 @@
+import '../i18n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Action;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/artist_images.dart';
 import '../tags/backup.dart';
+import '../tags/export.dart';
 import 'common.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
@@ -15,7 +19,33 @@ import 'playlists.dart';
 import 'selection.dart';
 import 'theme.dart';
 
-/// Brings tags, comments, markers, listens and playlists from the Android app.
+/// Saves everything but the music in a file chosen by the user.
+Future<void> saveBackup(BuildContext context, App app) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+  try {
+    final bytes = await exportBackup(
+      annotations: app.annotations,
+      playlists: app.playlists,
+      images: app.images,
+      lyrics: app.lyrics,
+      favourites: app.favourites,
+      spoken: app.spoken,
+      preferences: await SharedPreferences.getInstance(),
+    );
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final saved = await FilePicker.saveFile(
+      fileName: 'phalene-music-$day.rmbak',
+      bytes: Uint8List.fromList(bytes),
+    );
+    if (saved != null) say(tr('Sauvegarde enregistrée'));
+  } catch (e) {
+    say('$e');
+  }
+}
+
+/// Merges a backup of this application or of the Android one.
 Future<void> importAndroidBackup(BuildContext context, App app) async {
   final messenger = ScaffoldMessenger.of(context);
   void say(String text) => messenger.showSnackBar(
@@ -36,18 +66,30 @@ Future<void> importAndroidBackup(BuildContext context, App app) async {
       lyrics: app.lyrics,
       favourites: app.favourites,
       spoken: app.spoken,
+      preferences: await SharedPreferences.getInstance(),
     );
     say(
-      'Ajouté : ${result.tags} tag(s), ${result.comments} commentaire(s), '
-      '${result.markers} marqueur(s), ${result.listens} écoute(s), '
-      '${result.playlists} playlist(s), '
-      '${result.images} image(s) d’artistes, '
-      '${result.lyrics} parole(s), ${result.stations} radio(s), '
-      '${result.positions} position(s) de lecture. '
-      'Fichiers introuvables : ${result.missing.length}.',
+      tr(
+        'Ajouté : {0} tag(s), {1} commentaire(s), {2} marqueur(s), {3} écoute(s), {4} playlist(s), {5} image(s) d’artistes, {6} parole(s), {7} radio(s), {8} position(s) de lecture. Fichiers introuvables : {9}.{10}',
+        [
+          result.tags,
+          result.comments,
+          result.markers,
+          result.listens,
+          result.playlists,
+          result.images,
+          result.lyrics,
+          result.stations,
+          result.positions,
+          result.missing.length,
+          result.settings > 0
+              ? ' Redémarre l’application pour retrouver les réglages.'
+              : '',
+        ],
+      ),
     );
   } catch (e) {
-    say('Sauvegarde illisible : $e');
+    say(tr('Sauvegarde illisible : {0}', [e]));
   }
 }
 
@@ -81,12 +123,12 @@ class SongsPage extends StatelessWidget {
         ? ListView(
             children: [
               const SizedBox(height: 120),
-              const Center(child: Text('Aucun titre pour l’instant.')),
+              Center(child: Text(tr('Aucun titre pour l’instant.'))),
               Center(
                 child: TextButton.icon(
                   onPressed: () => importFiles(context, app),
                   icon: const Icon(Icons.add),
-                  label: const Text('Importer des fichiers'),
+                  label: Text(tr('Importer des fichiers')),
                 ),
               ),
             ],
@@ -148,11 +190,11 @@ class GroupsPage extends StatelessWidget {
       ),
       if (icon == Icons.folder) ...[
         Action(
-          'Exclure (liste noire)',
+          tr('Exclure (liste noire)'),
           (chosen) => folders(chosen, app.filters.exclude),
         ),
         Action(
-          'Ajouter à la liste blanche',
+          tr('Ajouter à la liste blanche'),
           (chosen) => folders(chosen, app.filters.allow),
         ),
       ],
@@ -162,7 +204,7 @@ class GroupsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (groups.isEmpty) {
-      return const Center(child: Text('Rien à afficher.'));
+      return Center(child: Text(tr('Rien à afficher.')));
     }
     final keys = [for (final g in groups) g.key];
     return Selectable<String>(
@@ -208,41 +250,45 @@ class GroupsPage extends StatelessWidget {
                     width + MediaQuery.textScalerOf(context).scale(44),
               ),
               itemCount: groups.length,
-              itemBuilder: (context, i) => InkWell(
-                onTap: tap(i),
-                onLongPress: () => toggle(keys[i]),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Stack(
-                      children: [
-                        Cover(groups[i].songs.first.path, size: width),
-                        if (chosen.contains(keys[i]))
-                          Positioned.fill(
-                            child: ColoredBox(
-                              color: Colors.black54,
-                              child: Icon(
-                                Icons.check_circle,
-                                size: width / 3,
-                                color: Colors.white,
+              itemBuilder: (context, i) => Semantics(
+                selected: chosen.contains(keys[i]),
+                button: true,
+                child: InkWell(
+                  onTap: tap(i),
+                  onLongPress: () => toggle(keys[i]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          Cover(groups[i].songs.first.path, size: width),
+                          if (chosen.contains(keys[i]))
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: Colors.black54,
+                                child: Icon(
+                                  Icons.check_circle,
+                                  size: width / 3,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    Text(
-                      groups[i].title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(
-                      groups[i].subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                        ],
+                      ),
+                      Text(
+                        groups[i].title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        groups[i].subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -276,12 +322,12 @@ class ImageMenu extends StatelessWidget {
     itemBuilder: (_) => [
       PopupMenuItem(
         value: () => _choose(ScaffoldMessenger.of(context)),
-        child: const Text('Choisir une image'),
+        child: Text(tr('Choisir une image')),
       ),
       if (app.images.of(artist) != null)
         PopupMenuItem(
           value: () => app.images.remove(artist),
-          child: const Text('Retirer l’image'),
+          child: Text(tr('Retirer l’image')),
         ),
     ],
   );
@@ -302,16 +348,16 @@ class FolderMenu extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: app.filters.exclude,
-          child: const Text('Exclure (liste noire)'),
+          child: Text(tr('Exclure (liste noire)')),
         ),
         PopupMenuItem(
           value: app.filters.allow,
-          child: const Text('Ajouter à la liste blanche'),
+          child: Text(tr('Ajouter à la liste blanche')),
         ),
         PopupMenuItem(
           value: app.spoken.toggleFolder,
           child: MarkedLabel(
-            'Livres audio / podcasts',
+            tr('Livres audio / podcasts'),
             marked: app.spoken.isFolder(folder),
           ),
         ),
@@ -333,7 +379,7 @@ class GroupPage extends StatelessWidget {
       actions: [
         Builder(
           builder: (context) => IconButton(
-            tooltip: 'Tout ajouter à une playlist',
+            tooltip: tr('Tout ajouter à une playlist'),
             icon: const Icon(Icons.playlist_add),
             onPressed: () => addToPlaylist(context, app, group.songs),
           ),
@@ -388,7 +434,7 @@ class _SearchPageState extends State<SearchPage> {
             leading: const Icon(Icons.history),
             title: Text(query),
             trailing: IconButton(
-              tooltip: 'Oublier',
+              tooltip: tr('Oublier'),
               icon: const Icon(Icons.close),
               onPressed: () => setState(() => history.remove(query)),
             ),
@@ -400,7 +446,7 @@ class _SearchPageState extends State<SearchPage> {
         if (past.isNotEmpty)
           TextButton(
             onPressed: () => setState(history.clear),
-            child: const Text('Effacer l’historique'),
+            child: Text(tr('Effacer l’historique')),
           ),
       ],
     );
@@ -415,12 +461,12 @@ class _SearchPageState extends State<SearchPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SearchBar(
             controller: field,
-            hintText: 'Titre, artiste, tag, commentaire',
+            hintText: tr('Titre, artiste, tag, commentaire'),
             leading: const Icon(Icons.search),
             trailing: [
               if (field.text.isNotEmpty)
                 IconButton(
-                  tooltip: 'Effacer',
+                  tooltip: tr('Effacer'),
                   onPressed: () => setState(field.clear),
                   icon: const Icon(Icons.close),
                 ),
@@ -433,7 +479,7 @@ class _SearchPageState extends State<SearchPage> {
           child: field.text.isEmpty
               ? _history()
               : found.isEmpty
-              ? const Center(child: Text('Aucun résultat'))
+              ? Center(child: Text(tr('Aucun résultat')))
               : SongList(widget.app, found, onPlay: _remember),
         ),
       ],
@@ -461,48 +507,56 @@ class SettingsPage extends StatelessWidget {
         children: [
           ListTile(
             leading: const Icon(Icons.add),
-            title: const Text('Importer des fichiers'),
+            title: Text(tr('Importer des fichiers')),
             onTap: () => importFiles(context, app),
           ),
           ListTile(
             leading: const Icon(Icons.refresh),
-            title: const Text('Actualiser la bibliothèque'),
+            title: Text(tr('Actualiser la bibliothèque')),
             onTap: app.library.rescan,
           ),
           ListTile(
+            leading: const Icon(Icons.save),
+            title: Text(tr('Sauvegarder')),
+            subtitle: Text(tr('Tout sauf la musique, dans un fichier')),
+            onTap: () => saveBackup(context, app),
+          ),
+          ListTile(
             leading: const Icon(Icons.restore),
-            title: const Text('Importer une sauvegarde'),
-            subtitle: const Text('Fichier .rmbak de la version Android'),
+            title: Text(tr('Importer une sauvegarde')),
+            subtitle: Text(tr('De cette application ou de la version Android')),
             onTap: () => importAndroidBackup(context, app),
           ),
           ListTile(
             leading: const Icon(Icons.group),
-            title: const Text('Séparateurs d’artistes'),
+            title: Text(tr('Séparateurs d’artistes')),
             subtitle: Text(
-              app.artists.separators.isEmpty ? 'Aucun' : app.artists.separators,
+              app.artists.separators.isEmpty
+                  ? tr('Aucun')
+                  : app.artists.separators,
             ),
             onTap: () async {
               final typed = await askName(
                 context,
-                'Séparateurs d’artistes',
+                tr('Séparateurs d’artistes'),
                 app.artists.separators,
-                'Séparés par des espaces',
+                tr('Séparés par des espaces'),
               );
               if (typed != null) app.artists.general(typed);
             },
           ),
           ListTile(
             leading: const Icon(Icons.visibility_off),
-            title: const Text('Titres exclus'),
-            subtitle: const Text('Listes noire et blanche, durée minimale'),
+            title: Text(tr('Titres exclus')),
+            subtitle: Text(tr('Listes noire et blanche, durée minimale')),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: (_) => FiltersPage(app)),
             ),
           ),
-          const ListTile(
-            title: Text('Télécharger les images d’artistes'),
-            subtitle: Text('Les noms des artistes sont envoyés à Deezer.'),
+          ListTile(
+            title: Text(tr('Télécharger les images d’artistes')),
+            subtitle: Text(tr('Les noms des artistes sont envoyés à Deezer.')),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -515,28 +569,53 @@ class SettingsPage extends StatelessWidget {
               onSelectionChanged: (s) => app.images.allow(s.single),
             ),
           ),
-          const ListTile(title: Text('Thème')),
+          ListTile(title: Text(tr('Langue'))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: '', label: Text(tr('Système'))),
+                const ButtonSegment(value: 'fr', label: Text('Français')),
+                const ButtonSegment(value: 'en', label: Text('English')),
+              ],
+              selected: {chosenLanguage ?? ''},
+              onSelectionChanged: (s) async {
+                final code = s.single.isEmpty ? null : s.single;
+                final preferences = await SharedPreferences.getInstance();
+                code == null
+                    ? await preferences.remove(languageKey)
+                    : await preferences.setString(languageKey, code);
+                chooseLanguage(code);
+              },
+            ),
+          ),
+          ListTile(title: Text(tr('Thème'))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('Système')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Clair')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Sombre')),
+              segments: [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  label: Text(tr('Système')),
+                ),
+                ButtonSegment(value: ThemeMode.light, label: Text(tr('Clair'))),
+                ButtonSegment(value: ThemeMode.dark, label: Text(tr('Sombre'))),
               ],
               selected: {app.theme.mode.value},
               onSelectionChanged: (s) => app.theme.chooseMode(s.single),
             ),
           ),
-          const ListTile(title: Text('Couleur d’accent')),
+          ListTile(title: Text(tr('Couleur d’accent'))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final color in Accent.choices)
+                for (final (i, color) in Accent.choices.indexed)
                   IconButton.filled(
+                    tooltip: tr(Accent.names[i]),
+                    isSelected: app.theme.value == color,
                     style: IconButton.styleFrom(
                       backgroundColor: color,
                       foregroundColor: Colors.white,
@@ -550,9 +629,9 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
-          const ListTile(
-            title: Text('Barre du bas'),
-            subtitle: Text('Maintenir la poignée pour changer l’ordre.'),
+          ListTile(
+            title: Text(tr('Barre du bas')),
+            subtitle: Text(tr('Maintenir la poignée pour changer l’ordre.')),
           ),
           ReorderableListView(
             shrinkWrap: true,
@@ -579,8 +658,8 @@ class SettingsPage extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.science),
-            title: const Text('Essais de faisabilité'),
-            subtitle: const Text('Serveur local et écriture d’un titre'),
+            title: Text(tr('Essais de faisabilité')),
+            subtitle: Text(tr('Serveur local et écriture d’un titre')),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: trials),

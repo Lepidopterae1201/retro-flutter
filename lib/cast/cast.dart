@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -73,7 +74,7 @@ class Cast extends ChangeNotifier {
         _status(Map<String, Object?>.from(call.arguments as Map));
         return;
       case 'failed':
-        error = 'La connexion à l’appareil a échoué';
+        error = tr('La connexion à l’appareil a échoué');
     }
     notifyListeners();
   }
@@ -134,7 +135,7 @@ class Cast extends ChangeNotifier {
       final cover = await Covers.of(item.id);
       final address = pickLocal(await candidates())?.address;
       if (address == null) {
-        error = 'Aucun réseau Wi-Fi';
+        error = tr('Aucun réseau Wi-Fi');
         return notifyListeners();
       }
       if (_loaded != item.id) return;

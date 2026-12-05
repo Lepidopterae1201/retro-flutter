@@ -12,6 +12,7 @@ import 'package:retro_phalene/data/database.dart';
 import 'package:retro_phalene/data/playlists.dart';
 import 'package:retro_phalene/tags/annotations.dart';
 import 'package:retro_phalene/tags/backup.dart';
+import 'package:retro_phalene/tags/export.dart';
 import 'package:retro_phalene/tags/logic.dart';
 import 'package:retro_phalene/tags/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -134,6 +135,59 @@ void main() {
       expect(await annotations.matching('calme'), {'/m/c'});
       await annotations.moved('/m/a', '/m/z');
       expect(await annotations.matching('ete'), {'/m/z', '/home/b'});
+    });
+
+    test('our own backup brings everything back', () async {
+      SharedPreferences.setMockInitialValues({'accent': 5, 'jam_name': 'Zoé'});
+      final preferences = await SharedPreferences.getInstance();
+      final folder = Directory.systemTemp.createTempSync('own');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final lists = PlaylistStore(database, '/home');
+      await annotations.addTag('Calme', ['/m/a']);
+      await annotations.addMarker('/m/a', 4, 'Pont');
+      final list = await lists.create('Soir : été');
+      await lists.add(list, ['/m/a', '/home/b']);
+      await lists.sortBy(list, PlaylistSort.title);
+      final images = ArtistImages(Directory('${folder.path}/a'), preferences);
+      await images.set('Joe', [1, 2]);
+      final lyrics = LyricsStore(Directory('${folder.path}/l'))
+        ..save('t', 'a', 'paroles');
+      final bytes = await exportBackup(
+        annotations: annotations,
+        playlists: lists,
+        images: images,
+        lyrics: lyrics,
+        favourites: Favourites(preferences),
+        spoken: Spoken(preferences, '/home'),
+        preferences: preferences,
+      );
+
+      SharedPreferences.setMockInitialValues({});
+      final empty = await SharedPreferences.getInstance();
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      final restored = PlaylistStore(other, '/home');
+      final result = await importBackup(
+        bytes,
+        songs: [song('/m/a'), song('/home/b')],
+        annotations: Annotations(other, '/home'),
+        playlists: restored,
+        artists: ArtistSettings(empty),
+        images: ArtistImages(Directory('${folder.path}/a2'), empty),
+        lyrics: LyricsStore(Directory('${folder.path}/l2')),
+        favourites: Favourites(empty),
+        spoken: Spoken(empty, '/home'),
+        preferences: empty,
+      );
+      expect(
+        (result.tags, result.markers, result.playlists, result.images),
+        (1, 1, 1, 1),
+      );
+      expect((result.lyrics, result.settings), (1, 2));
+      expect(empty.getString('jam_name'), 'Zoé');
+      final (back, size) = (await restored.watchAll().first).single;
+      expect((back.name, back.sort, size), ('Soir : été', 'title', 2));
+      expect(result.missing, isEmpty);
     });
 
     test('a backup of the Android version is merged once', () async {

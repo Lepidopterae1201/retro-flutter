@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 /// A GET request. Throws when the site cannot be reached or refuses.
-Future<Uint8List> download(Uri url, {String agent = 'RetroPhalene/1.0'}) async {
+Future<Uint8List> download(Uri url, {String agent = 'PhaleneMusic/1.0'}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
     final request = await client.getUrl(url);
@@ -22,5 +22,5 @@ Future<Uint8List> download(Uri url, {String agent = 'RetroPhalene/1.0'}) async {
 
 Future<String> downloadText(
   Uri url, {
-  String agent = 'RetroPhalene/1.0',
+  String agent = 'PhaleneMusic/1.0',
 }) async => utf8.decode(await download(url, agent: agent));

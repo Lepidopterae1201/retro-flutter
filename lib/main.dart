@@ -1,3 +1,4 @@
+import 'i18n.dart';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
@@ -29,17 +30,18 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  chosenLanguage = preferences.getString(languageKey);
   final handler = await AudioService.init(
     builder: Handler.new,
-    config: const AudioServiceConfig(
+    config: AudioServiceConfig(
       androidNotificationChannelId: 'dev.lepidopterae.retro_phalene.audio',
-      androidNotificationChannelName: 'Lecture',
+      androidNotificationChannelName: tr('Lecture'),
     ),
   );
   await (await AudioSession.instance).configure(
     const AudioSessionConfiguration.music(),
   );
-  final preferences = await SharedPreferences.getInstance();
   final documents = await getApplicationDocumentsDirectory();
   // iOS only shows the application its own folder; Android shares the device's.
   final database = AppDatabase();
@@ -105,17 +107,18 @@ class PhaleneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app.theme, app.theme.mode]),
+    listenable: Listenable.merge([app.theme, app.theme.mode, language]),
     builder: (context, _) => MaterialApp(
-      // The application is in French, date pickers included.
-      locale: const Locale('fr'),
-      supportedLocales: const [Locale('fr')],
+      // Date pickers included.
+      locale: Locale(english ? 'en' : 'fr'),
+      supportedLocales: const [Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      title: 'Retro Phalène',
+      title: 'Phalène Music',
       theme: Accent.of(app.theme.value, Brightness.light),
       darkTheme: Accent.of(app.theme.value, Brightness.dark),
       themeMode: app.theme.mode.value,
-      home: Shell(app),
+      // Everything is rebuilt when the language changes.
+      home: Shell(key: ValueKey(language.value), app),
     ),
   );
 }

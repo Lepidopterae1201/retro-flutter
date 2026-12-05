@@ -19,6 +19,18 @@ class Accent extends ValueNotifier<Color> {
   }
 
   static const _key = 'accent';
+
+  /// Said by screen readers, in the order of [choices].
+  static const names = [
+    'Violet',
+    'Bleu',
+    'Turquoise',
+    'Vert',
+    'Jaune',
+    'Orange',
+    'Rouge',
+    'Rose',
+  ];
   static const choices = [
     Color(0xFF7C4DFF),
     Color(0xFF2979FF),

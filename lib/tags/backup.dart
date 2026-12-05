@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/artist_images.dart';
 import '../data/database.dart';
@@ -11,12 +13,16 @@ import '../lyrics/store.dart';
 import '../radio/stations.dart';
 import '../spoken/spoken.dart';
 import 'annotations.dart';
+import 'export.dart';
 import 'settings.dart';
 
 /// What a backup brought in.
 class Imported {
   int tags = 0, comments = 0, markers = 0, listens = 0, playlists = 0;
   int images = 0, lyrics = 0, stations = 0, positions = 0;
+
+  /// Settings brought back, which show after a restart.
+  int settings = 0;
 
   /// Files named by the backup that are not in the library.
   final missing = <String>{};
@@ -43,7 +49,7 @@ String? preference(String xml, String name) {
   return found == null ? null : _unescape(found[1]!);
 }
 
-/// Merges a backup of the Android application (.rmbak) into this one. Nothing
+/// Merges a backup of this application or of the Android one into this one. Nothing
 /// existing is removed, and importing twice adds nothing.
 Future<Imported> importBackup(
   List<int> bytes, {
@@ -55,6 +61,7 @@ Future<Imported> importBackup(
   required LyricsStore lyrics,
   required Favourites favourites,
   required Spoken spoken,
+  SharedPreferences? preferences,
 }) async {
   final archive = ZipDecoder().decodeBytes(bytes);
   final result = Imported();
@@ -151,6 +158,29 @@ Future<Imported> importBackup(
           );
           result.listens++;
         }
+      } else if (file.name == 'flutter.json') {
+        final data = jsonDecode(read(file)!) as Map<String, dynamic>;
+        for (final saved in (data['playlists'] as List).cast<Map>()) {
+          final name = saved['name'] as String;
+          final same = await (database.select(
+            database.playlists,
+          )..where((l) => l.name.equals(name))).get();
+          final int id;
+          if (same.isEmpty) {
+            id = await playlists.create(name);
+            await playlists.sortBy(
+              id,
+              PlaylistSort.of(saved['sort'] as String),
+            );
+          } else {
+            id = same.first.id;
+          }
+          await playlists.add(
+            id,
+            (saved['paths'] as List).cast<String>().map(local),
+          );
+          result.playlists++;
+        }
       } else if (file.name.startsWith('Playlists/')) {
         final name = p.posix.basenameWithoutExtension(file.name);
         // Missing files are kept: they show up if they are copied later.
@@ -166,6 +196,43 @@ Future<Imported> importBackup(
   });
 
   // Outside the transaction: preferences are not part of it.
+  for (final file in archive.files) {
+    if (file.name == 'flutter.json' && preferences != null) {
+      final data = jsonDecode(read(file)!) as Map<String, dynamic>;
+      final settings = data['settings'] as Map<String, dynamic>;
+      for (final MapEntry(:key, :value) in settings.entries) {
+        // What was already chosen here is kept.
+        if (!savedSettings.contains(key) || preferences.containsKey(key)) {
+          continue;
+        }
+        final paths = const {
+          'excluded_folders',
+          'allowed_folders',
+          'hidden_songs',
+        }.contains(key);
+        await switch (value) {
+          int v => preferences.setInt(key, v),
+          String v => preferences.setString(key, v),
+          List v => preferences.setStringList(key, [
+            // Hidden songs follow their file; folders keep their path.
+            for (final e in v.cast<String>())
+              paths && key == 'hidden_songs' ? local(e) : e,
+          ]),
+          _ => Future.value(false),
+        };
+        result.settings++;
+      }
+    } else if (file.isFile && file.name.startsWith('flutter/artist_images/')) {
+      final target = File(
+        p.join(images.folder.path, p.posix.basename(file.name)),
+      );
+      if (!target.existsSync()) {
+        await images.folder.create(recursive: true);
+        await target.writeAsBytes(file.content as List<int>);
+        if (!target.path.endsWith('.none')) result.images++;
+      }
+    }
+  }
   for (final file in archive.files) {
     if (file.isFile && file.name.endsWith('_preferences.xml')) {
       final xml = read(file)!;

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -23,9 +24,10 @@ enum JamSort {
   artist('Artiste'),
   addedBy('Ajouté par');
 
-  const JamSort(this.label);
+  const JamSort(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// What is shown of the playlist, with each song's place in the queue:
@@ -89,7 +91,7 @@ Future<List<Song>> _songsOf(App app, int list, List<Song> songs) async {
 
 void _noPlaylist(BuildContext context) =>
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Aucune playlist contenant des titres')),
+      SnackBar(content: Text(tr('Aucune playlist contenant des titres'))),
     );
 
 /// The songs of a playlist chosen by the user.
@@ -107,7 +109,7 @@ Future<List<Song>?> _choosePlaylist(
   final chosen = await showDialog<int>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: const Text('Playlists'),
+      title: Text(tr('Playlists')),
       children: [
         for (final l in all)
           SimpleDialogOption(
@@ -134,7 +136,7 @@ Future<void> _openPlaylists(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: const Text('Les invités peuvent ajouter depuis'),
+        title: Text(tr('Les invités peuvent ajouter depuis')),
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
         content: SizedBox(
           width: double.maxFinite,
@@ -155,7 +157,7 @@ Future<void> _openPlaylists(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -209,7 +211,7 @@ class _StartState extends State<_Start> {
     final host = name.text.trim();
     try {
       (await SharedPreferences.getInstance()).setString(_nameKey, host);
-      await jam.start(host.isEmpty ? 'Hôte' : host, songs);
+      await jam.start(host.isEmpty ? tr('Hôte') : host, songs);
       // Android 13 asks before showing the notification of the Jam. Not
       // awaited: closing the question without answering never completes.
       unawaited(Permission.notification.request());
@@ -222,22 +224,22 @@ class _StartState extends State<_Start> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(24),
     children: [
-      const Text(
-        'Tes amis rejoignent depuis le navigateur de leur téléphone ou '
-        'ordinateur, sur le même Wi-Fi ou sur ton partage de connexion. '
-        'C’est ton téléphone qui joue la musique.',
+      Text(
+        tr(
+          'Tes amis rejoignent depuis le navigateur de leur téléphone ou ordinateur, sur le même Wi-Fi ou sur ton partage de connexion. C’est ton téléphone qui joue la musique.',
+        ),
       ),
       const SizedBox(height: 16),
       TextField(
         controller: name,
         maxLength: JamSession.maxName,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Ton nom'),
+        decoration: InputDecoration(labelText: tr('Ton nom')),
       ),
       const SizedBox(height: 16),
       FilledButton(
         onPressed: () => _start(const []),
-        child: const Text('Commencer avec une playlist vide'),
+        child: Text(tr('Commencer avec une playlist vide')),
       ),
       const SizedBox(height: 8),
       OutlinedButton(
@@ -249,7 +251,7 @@ class _StartState extends State<_Start> {
           );
           if (chosen != null && mounted) await _start(chosen);
         },
-        child: const Text('Partir d’une playlist'),
+        child: Text(tr('Partir d’une playlist')),
       ),
     ],
   );
@@ -333,14 +335,14 @@ class _RunningState extends State<_Running>
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Terminer le Jam'),
+        title: Text(tr('Terminer le Jam')),
         scrollable: true,
         content: Text(
           [
-            'Les participants seront déconnectés.',
+            tr('Les participants seront déconnectés.'),
             if (played.isNotEmpty) ...[
-              '\nMorceaux joués : ${played.length}',
-              for (final e in by.entries) '• ${e.key} : ${e.value}',
+              tr('\nMorceaux joués : {0}', [played.length]),
+              for (final e in by.entries) tr('• {0} : {1}', [e.key, e.value]),
               '',
               for (final t in played) '${t.title} — ${t.artist} (${t.addedBy})',
             ],
@@ -349,16 +351,18 @@ class _RunningState extends State<_Running>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           if (keepable > 0)
             TextButton(
               onPressed: () => Navigator.pop(context, 'keep'),
-              child: Text('Garder les morceaux ($keepable) et terminer'),
+              child: Text(
+                tr('Garder les morceaux ({0}) et terminer', [keepable]),
+              ),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'stop'),
-            child: const Text('Terminer'),
+            child: Text(tr('Terminer')),
           ),
         ],
       ),
@@ -367,7 +371,11 @@ class _RunningState extends State<_Running>
     if (choice == 'keep') {
       final kept = await jam.keep();
       messenger.showSnackBar(
-        SnackBar(content: Text('Morceaux enregistrés dans Music/Jam : $kept')),
+        SnackBar(
+          content: Text(
+            tr('Morceaux enregistrés dans Music/Jam : {0}', [kept]),
+          ),
+        ),
       );
       // The files go with the Jam: keep it open if a copy failed.
       if (kept < keepable) return;
@@ -390,9 +398,9 @@ class _RunningState extends State<_Running>
           child: TextField(
             controller: search,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Chercher un titre ou un artiste',
+              hintText: tr('Chercher un titre ou un artiste'),
             ),
           ),
         ),
@@ -406,20 +414,22 @@ class _RunningState extends State<_Running>
               ],
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Tri : ${sort.label}'),
+                child: Text(tr('Tri : {0}', [sort.label])),
               ),
             ),
             PopupMenuButton<int>(
               onSelected: (i) =>
                   setState(() => addedBy = i < 0 ? null : people[i]),
               itemBuilder: (_) => [
-                const PopupMenuItem(value: -1, child: Text('Tout le monde')),
+                PopupMenuItem(value: -1, child: Text(tr('Tout le monde'))),
                 for (final (i, name) in people.indexed)
                   PopupMenuItem(value: i, child: Text(name)),
               ],
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Ajouté par : ${addedBy ?? 'tout le monde'}'),
+                child: Text(
+                  tr('Ajouté par : {0}', [addedBy ?? 'tout le monde']),
+                ),
               ),
             ),
           ],
@@ -429,8 +439,8 @@ class _RunningState extends State<_Running>
               ? Center(
                   child: Text(
                     session.tracks.isEmpty
-                        ? 'La playlist est vide pour l’instant.'
-                        : 'Aucun résultat',
+                        ? tr('La playlist est vide pour l’instant.')
+                        : tr('Aucun résultat'),
                   ),
                 )
               : ListView.builder(
@@ -457,17 +467,17 @@ class _RunningState extends State<_Running>
                       trailing: current
                           ? null
                           : PopupMenuButton<VoidCallback>(
-                              tooltip: 'Actions sur le morceau',
+                              tooltip: tr('Actions sur le morceau'),
                               onSelected: (action) => action(),
                               itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: () =>
                                       widget.app.jam.playNextInQueue(track.id),
-                                  child: const Text('Lire ensuite'),
+                                  child: Text(tr('Lire ensuite')),
                                 ),
                                 PopupMenuItem(
                                   value: () => widget.app.jam.remove(track.id),
-                                  child: const Text('Retirer de la file'),
+                                  child: Text(tr('Retirer de la file')),
                                 ),
                               ],
                             ),
@@ -486,7 +496,7 @@ class _RunningState extends State<_Running>
       children: [
         Expanded(
           child: messages.isEmpty
-              ? const Center(child: Text('Aucun message pour l’instant.'))
+              ? Center(child: Text(tr('Aucun message pour l’instant.')))
               // From the bottom, so that the newest stays in sight.
               : ListView(
                   reverse: true,
@@ -495,7 +505,7 @@ class _RunningState extends State<_Running>
                     for (final m in messages.reversed)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text('${m.name} : ${m.text}'),
+                        child: Text(tr('{0} : {1}', [m.name, m.text])),
                       ),
                   ],
                 ),
@@ -525,9 +535,9 @@ class _RunningState extends State<_Running>
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(
-              hintText: 'Ton message',
+              hintText: tr('Ton message'),
               suffixIcon: IconButton(
-                tooltip: 'Envoyer',
+                tooltip: tr('Envoyer'),
                 icon: const Icon(Icons.send),
                 onPressed: _send,
               ),
@@ -553,18 +563,20 @@ class _RunningState extends State<_Running>
       padding: const EdgeInsets.all(16),
       children: [
         if (link == null)
-          const Text('Connecte-toi au Wi-Fi ou active le partage de connexion.')
+          Text(tr('Connecte-toi au Wi-Fi ou active le partage de connexion.'))
         else ...[
           Center(child: QrPicture(link)),
           const SizedBox(height: 8),
           SelectableText(
-            'Sur un ordinateur, ouvre\n${Uri.parse(link).authority}\n'
-            'puis tape le code ${session.code}',
+            tr('Sur un ordinateur, ouvre\n{0}\npuis tape le code {1}', [
+              Uri.parse(link).authority,
+              session.code,
+            ]),
             textAlign: TextAlign.center,
           ),
           TextButton.icon(
             icon: const Icon(Icons.share),
-            label: const Text('Partager le lien'),
+            label: Text(tr('Partager le lien')),
             onPressed: () => SharePlus.instance.share(ShareParams(text: link)),
           ),
           // Those on the spot do not need Tailscale.
@@ -572,17 +584,19 @@ class _RunningState extends State<_Running>
             TextButton(
               onPressed: () =>
                   SharePlus.instance.share(ShareParams(text: jam.localLink)),
-              child: const Text('Partager le lien du réseau local'),
+              child: Text(tr('Partager le lien du réseau local')),
             ),
         ],
         const SizedBox(height: 8),
         Text(
           session.guests.isEmpty
-              ? 'Personne pour l’instant : scannez le QR code pour rejoindre.'
-              : 'Participants : ${session.guests.join(', ')}',
+              ? tr(
+                  'Personne pour l’instant : scannez le QR code pour rejoindre.',
+                )
+              : tr('Participants : {0}', [session.guests.join(', ')]),
         ),
         const SizedBox(height: 16),
-        const Text('Contrôle des invités'),
+        Text(tr('Contrôle des invités')),
         const SizedBox(height: 8),
         SegmentedButton<JamControl>(
           segments: [
@@ -594,33 +608,37 @@ class _RunningState extends State<_Running>
               change(() => session.votes.control = s.first),
         ),
         SwitchListTile(
-          title: const Text('Écoute sur les appareils des invités'),
+          title: Text(tr('Écoute sur les appareils des invités')),
           value: session.listening,
           onChanged: (v) => change(() => session.listening = v),
         ),
         SwitchListTile(
-          title: const Text('Autoriser le téléchargement'),
+          title: Text(tr('Autoriser le téléchargement')),
           value: session.downloads,
           onChanged: (v) => change(() => session.downloads = v),
         ),
         SwitchListTile(
-          title: const Text('Invités à distance (Tailscale)'),
+          title: Text(tr('Invités à distance (Tailscale)')),
           subtitle: !session.remote
               ? null
               : Text(
                   jam.remoteLink == null
-                      ? 'Tailscale n’est pas connecté sur ce téléphone : le QR '
-                            'code ne marche que sur place.'
-                      : 'Le QR code et le lien passent par Tailscale, pour les '
-                            'invités qui l’ont.',
+                      ? tr(
+                          'Tailscale n’est pas connecté sur ce téléphone : le QR code ne marche que sur place.',
+                        )
+                      : tr(
+                          'Le QR code et le lien passent par Tailscale, pour les invités qui l’ont.',
+                        ),
                 ),
           value: session.remote,
           onChanged: (v) => change(() => session.remote = v),
         ),
         ListTile(
-          title: const Text('Playlists ouvertes aux invités'),
+          title: Text(tr('Playlists ouvertes aux invités')),
           subtitle: Text(
-            session.catalogueName.isEmpty ? 'Aucune' : session.catalogueName,
+            session.catalogueName.isEmpty
+                ? tr('Aucune')
+                : session.catalogueName,
           ),
           onTap: () => _openPlaylists(context, widget.app, widget.songs),
         ),
@@ -641,20 +659,20 @@ class _RunningState extends State<_Running>
                   child: TabBar(
                     controller: tabs,
                     tabs: [
-                      const Tab(text: 'Playlist'),
+                      Tab(text: tr('Playlist')),
                       Tab(
                         child: Badge(
                           isLabelVisible: tabs.index != _chat && unread > 0,
                           label: Text('$unread'),
-                          child: const Text('Tchat'),
+                          child: Text(tr('Tchat')),
                         ),
                       ),
-                      const Tab(text: 'Inviter'),
+                      Tab(text: tr('Inviter')),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Écran télé',
+                  tooltip: tr('Écran télé'),
                   icon: const Icon(Icons.tv),
                   onPressed: () =>
                       Navigator.of(context, rootNavigator: true).push(
@@ -665,7 +683,7 @@ class _RunningState extends State<_Running>
                 ),
                 CastButton(widget.app),
                 IconButton(
-                  tooltip: 'Terminer le Jam',
+                  tooltip: tr('Terminer le Jam'),
                   icon: const Icon(Icons.stop_circle_outlined),
                   onPressed: _stop,
                 ),
@@ -739,7 +757,7 @@ class QrPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'QR code pour rejoindre le Jam',
+    label: tr('QR code pour rejoindre le Jam'),
     child: CustomPaint(size: Size.square(size), painter: _QrPainter(text)),
   );
 }

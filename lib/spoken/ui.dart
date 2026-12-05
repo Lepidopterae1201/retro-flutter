@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
@@ -15,13 +16,13 @@ class SpokenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (songs.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Les fichiers des dossiers Audiobooks et Podcasts apparaissent '
-            'ici. Pour en ajouter d’autres, utilisez le menu ⋮ d’un titre ou '
-            'd’un dossier.',
+            tr(
+              'Les fichiers des dossiers Audiobooks et Podcasts apparaissent ici. Pour en ajouter d’autres, utilisez le menu ⋮ d’un titre ou d’un dossier.',
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -45,7 +46,7 @@ class SpokenPage extends StatelessWidget {
             ),
             subtitle: Text(
               '${artistOf(song)} · '
-              '${spot > Duration.zero ? 'reprise à ${time(spot)} sur ' : ''}'
+              '${spot > Duration.zero ? tr('reprise à {0} sur ', [time(spot)]) : ''}'
               '$length',
             ),
             trailing: SongMenu(app, song),

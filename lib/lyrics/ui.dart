@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
@@ -68,7 +69,9 @@ class _LyricsPageState extends State<LyricsPage> {
               child: Center(
                 child: result.connectionState != ConnectionState.done
                     ? const CircularProgressIndicator()
-                    : Text(result.hasError ? '${result.error}' : 'Rien trouvé'),
+                    : Text(
+                        result.hasError ? '${result.error}' : tr('Rien trouvé'),
+                      ),
               ),
             );
           }
@@ -80,7 +83,9 @@ class _LyricsPageState extends State<LyricsPage> {
                   title: Text('${r.title} · ${r.artist}'),
                   subtitle: Text(
                     [
-                      r.synced == null ? 'Texte simple' : 'Synchronisées',
+                      r.synced == null
+                          ? tr('Texte simple')
+                          : tr('Synchronisées'),
                       time(Duration(seconds: r.seconds)),
                       if (r.album.isNotEmpty) r.album,
                     ].join(' · '),
@@ -98,9 +103,9 @@ class _LyricsPageState extends State<LyricsPage> {
   Future<void> _write() async {
     final value = await askName(
       context,
-      'Paroles',
+      tr('Paroles'),
       text ?? '',
-      'Texte ou LRC',
+      tr('Texte ou LRC'),
       true,
     );
     if (value != null && mounted) _save(value);
@@ -170,18 +175,18 @@ class _LyricsPageState extends State<LyricsPage> {
       title: Text(title),
       actions: [
         IconButton(
-          tooltip: 'Chercher en ligne',
+          tooltip: tr('Chercher en ligne'),
           icon: const Icon(Icons.travel_explore),
           onPressed: _search,
         ),
         IconButton(
-          tooltip: 'Écrire ou coller',
+          tooltip: tr('Écrire ou coller'),
           icon: const Icon(Icons.edit),
           onPressed: _write,
         ),
         if (widget.app.lyrics.kept(title, artist))
           IconButton(
-            tooltip: 'Retirer les paroles ajoutées',
+            tooltip: tr('Retirer les paroles ajoutées'),
             icon: const Icon(Icons.delete),
             onPressed: () {
               widget.app.lyrics.remove(title, artist);
@@ -195,7 +200,7 @@ class _LyricsPageState extends State<LyricsPage> {
             child: FilledButton.icon(
               onPressed: _search,
               icon: const Icon(Icons.travel_explore),
-              label: const Text('Chercher des paroles'),
+              label: Text(tr('Chercher des paroles')),
             ),
           )
         : lines.isNotEmpty

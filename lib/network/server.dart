@@ -13,7 +13,7 @@ class LocalServer {
     server.listen((request) async {
       request.response.headers.contentType = ContentType.html;
       request.response.write(
-        '<meta charset="utf-8"><h1>Retro Phalène répond</h1>'
+        '<meta charset="utf-8"><h1>Phalène Music répond</h1>'
         '<p>${DateTime.now().toIso8601String()}</p>',
       );
       await request.response.close();

@@ -1,6 +1,7 @@
 /// What can be edited in a file. Everything else is copied untouched.
 library;
 
+import '../i18n.dart';
 import 'dart:typed_data';
 
 enum Field {
@@ -14,9 +15,10 @@ enum Field {
   disc('Disque'),
   composer('Compositeur');
 
-  const Field(this.label);
+  const Field(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// A change: only the fields given are touched, an empty one is removed.

@@ -1,6 +1,7 @@
 /// MP4 audio (M4A, M4B): only the edited items of the list of tags change.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -50,7 +51,7 @@ List<_Box> _boxes(Uint8List b) {
       size = b.length - at;
     }
     if (size < header || at + size > b.length) {
-      throw const FormatException('Fichier MP4 illisible');
+      throw FormatException(tr('Fichier MP4 illisible'));
     }
     found.add(
       _Box(
@@ -63,7 +64,7 @@ List<_Box> _boxes(Uint8List b) {
     at += size;
   }
   if (b.skip(at).any((x) => x != 0)) {
-    throw const FormatException('Fichier MP4 illisible');
+    throw FormatException(tr('Fichier MP4 illisible'));
   }
   return found;
 }
@@ -109,7 +110,7 @@ String _read(List<_Box> items, Field field) {
 
 Map<Field, String> readMp4(Uint8List file) {
   final moov = _child(_boxes(file), 'moov');
-  if (moov == null) throw const FormatException('Fichier MP4 illisible');
+  if (moov == null) throw FormatException(tr('Fichier MP4 illisible'));
   final items = _items(_boxes(moov.data));
   return {for (final f in Field.values) f: _read(items, f)};
 }
@@ -169,7 +170,7 @@ Uint8List editMp4(Uint8List file, Edit edit) {
   final moov = _child(top, 'moov');
   // Fragments may move only if they locate their audio from themselves.
   if (moov == null || top.where((b) => b.name == 'moof').any(_absolute)) {
-    throw const FormatException('Fichier MP4 non pris en charge');
+    throw FormatException(tr('Fichier MP4 non pris en charge'));
   }
   final inside = _boxes(Uint8List.fromList(moov.data));
   final items = _items(inside);

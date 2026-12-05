@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
@@ -22,7 +23,7 @@ Future<String?> askName(
   BuildContext context,
   String title, [
   String initial = '',
-  String label = 'Nom',
+  String? label,
   bool multiline = false,
 ]) async {
   var name = initial;
@@ -34,7 +35,7 @@ Future<String?> askName(
         initialValue: initial,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label ?? tr('Nom')),
         maxLines: multiline ? null : 1,
         keyboardType: multiline ? TextInputType.multiline : null,
         onChanged: (text) => name = text,
@@ -43,7 +44,7 @@ Future<String?> askName(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
@@ -76,7 +77,7 @@ Future<void> addToPlaylist(
       children: [
         ListTile(
           leading: const Icon(Icons.add),
-          title: const Text('Nouvelle playlist'),
+          title: Text(tr('Nouvelle playlist')),
           onTap: () => Navigator.pop(context, -1),
         ),
         for (final (list, size) in all)
@@ -91,12 +92,15 @@ Future<void> addToPlaylist(
   );
   if (id == -1) {
     if (!context.mounted) return;
-    final name = await askName(context, 'Nouvelle playlist');
+    final name = await askName(context, tr('Nouvelle playlist'));
     id = name == null ? null : await app.playlists.create(name);
   }
   if (id == null) return;
   final added = await app.playlists.add(id, songs.map((s) => s.path));
-  _say(messenger, added == 0 ? 'Déjà dans la playlist' : 'Ajouté : $added');
+  _say(
+    messenger,
+    added == 0 ? tr('Déjà dans la playlist') : tr('Ajouté : {0}', [added]),
+  );
 }
 
 Future<void> _import(BuildContext context, App app, List<Song> songs) async {
@@ -118,11 +122,14 @@ Future<void> _import(BuildContext context, App app, List<Song> songs) async {
       final found = matchM3u(lines, songs.map((s) => s.path));
       final name = p.basenameWithoutExtension(file.name);
       if (found.isEmpty) {
-        _say(messenger, '$name : aucun titre retrouvé');
+        _say(messenger, tr('{0} : aucun titre retrouvé', [name]));
         continue;
       }
       await app.playlists.add(await app.playlists.create(name), found);
-      _say(messenger, '$name : ${found.length} sur ${lines.length} retrouvés');
+      _say(
+        messenger,
+        tr('{0} : {1} sur {2} retrouvés', [name, found.length, lines.length]),
+      );
     }
   } catch (e) {
     _say(messenger, '$e');
@@ -145,7 +152,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   late final lists = widget.app.playlists.watchAll();
 
   Future<void> _create() async {
-    final name = await askName(context, 'Nouvelle playlist');
+    final name = await askName(context, tr('Nouvelle playlist'));
     if (name != null) await widget.app.playlists.create(name);
   }
 
@@ -163,16 +170,16 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Supprimer ${ids.length} playlist(s) ?'),
-        content: const Text('Les fichiers sont conservés.'),
+        title: Text(tr('Supprimer {0} playlist(s) ?', [ids.length])),
+        content: Text(tr('Les fichiers sont conservés.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Supprimer'),
+            child: Text(tr('Supprimer')),
           ),
         ],
       ),
@@ -190,10 +197,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       Future<void> Function(List<MediaItem>) act,
     ) async => act((await _songsOf(ids)).map(itemOf).toList());
     return [
-      Action('Supprimer', _deleteAll, icon: Icons.delete),
-      Action('Lire', (ids) => with_(ids, handler.playAll)),
-      Action('Lire ensuite', (ids) => with_(ids, handler.playNextAll)),
-      Action('Ajouter à la file', (ids) => with_(ids, handler.addAll)),
+      Action(tr('Supprimer'), _deleteAll, icon: Icons.delete),
+      Action(tr('Lire'), (ids) => with_(ids, handler.playAll)),
+      Action(tr('Lire ensuite'), (ids) => with_(ids, handler.playNextAll)),
+      Action(tr('Ajouter à la file'), (ids) => with_(ids, handler.addAll)),
     ];
   }
 
@@ -209,12 +216,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         children: [
           ListTile(
             leading: const Icon(Icons.add),
-            title: const Text('Nouvelle playlist'),
+            title: Text(tr('Nouvelle playlist')),
             onTap: _create,
           ),
           ListTile(
             leading: const Icon(Icons.label),
-            title: const Text('Mes tags'),
+            title: Text(tr('Mes tags')),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -224,7 +231,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           ),
           ListTile(
             leading: const Icon(Icons.file_open),
-            title: const Text('Importer un fichier M3U'),
+            title: Text(tr('Importer un fichier M3U')),
             onTap: () => _import(context, widget.app, widget.songs),
           ),
           const Divider(),
@@ -277,14 +284,14 @@ class _PlaylistPageState extends State<PlaylistPage> {
         bytes: utf8.encode(writeM3u(shown)),
         mimeType: 'audio/x-mpegurl',
       );
-      if (saved != null) _say(messenger, 'Playlist exportée');
+      if (saved != null) _say(messenger, tr('Playlist exportée'));
     } catch (e) {
       _say(messenger, '$e');
     }
   }
 
   Future<void> _rename(Playlist playlist) async {
-    final name = await askName(context, 'Renommer', playlist.name);
+    final name = await askName(context, tr('Renommer'), playlist.name);
     if (name != null) await widget.app.playlists.rename(widget.id, name);
   }
 
@@ -293,16 +300,16 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Supprimer « ${playlist.name} » ?'),
-        content: const Text('Les fichiers sont conservés.'),
+        title: Text(tr('Supprimer « {0} » ?', [playlist.name])),
+        content: Text(tr('Les fichiers sont conservés.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Supprimer'),
+            child: Text(tr('Supprimer')),
           ),
         ],
       ),
@@ -335,7 +342,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
               title: Text(info.name),
               actions: [
                 PopupMenuButton<PlaylistSort>(
-                  tooltip: 'Trier',
+                  tooltip: tr('Trier'),
                   icon: const Icon(Icons.sort),
                   onSelected: (s) => widget.app.playlists.sortBy(widget.id, s),
                   itemBuilder: (context) => [
@@ -352,26 +359,28 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   itemBuilder: (context) => [
                     PopupMenuItem(
                       value: () => _rename(info),
-                      child: const Text('Renommer'),
+                      child: Text(tr('Renommer')),
                     ),
                     PopupMenuItem(
                       value: () => _export(info.name, shown),
-                      child: const Text('Exporter en M3U'),
+                      child: Text(tr('Exporter en M3U')),
                     ),
                     PopupMenuItem(
                       value: () => _delete(info),
-                      child: const Text('Supprimer'),
+                      child: Text(tr('Supprimer')),
                     ),
                   ],
                 ),
               ],
             ),
             body: shown.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'Playlist vide. Ajoutez des titres avec leur menu ⋮.',
+                        tr(
+                          'Playlist vide. Ajoutez des titres avec leur menu ⋮.',
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),

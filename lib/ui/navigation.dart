@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,9 +16,10 @@ enum Destination {
   jam('Jam', Icons.group),
   settings('Réglages', Icons.settings);
 
-  const Destination(this.label, this.icon);
+  const Destination(this._label, this.icon);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final IconData icon;
 }
 
@@ -95,6 +97,7 @@ class ScrollingBar extends StatelessWidget {
                     InkWell(
                       onTap: () => onSelected(d),
                       child: Semantics(
+                        button: true,
                         selected: d == selected,
                         child: SizedBox(
                           width: width,

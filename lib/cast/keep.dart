@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -31,6 +32,6 @@ class Awake {
     if (!Platform.isAndroid) return;
     await (_reasons.isEmpty
         ? _channel.invokeMethod<void>('stop')
-        : _channel.invokeMethod<void>('start', _reasons.last));
+        : _channel.invokeMethod<void>('start', tr(_reasons.last)));
   }
 }

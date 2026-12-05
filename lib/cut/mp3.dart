@@ -2,6 +2,7 @@
 /// are copied as they are, and a new Xing header gives players the length.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -132,7 +133,7 @@ Uint8List cutMp3(Uint8List data, CutPlan plan) {
   if (frames.isNotEmpty && _isInfoFrame(data, frames.first)) {
     frames = frames.sublist(1);
   }
-  if (frames.isEmpty) throw const FormatException('Fichier MP3 illisible');
+  if (frames.isEmpty) throw FormatException(tr('Fichier MP3 illisible'));
 
   var time = 0.0;
   final kept = <_Frame>[];
@@ -140,7 +141,7 @@ Uint8List cutMp3(Uint8List data, CutPlan plan) {
     if (plan.keeps(time.toInt())) kept.add(frame);
     time += frame.millis;
   }
-  if (kept.isEmpty) throw const FormatException('Il ne resterait rien');
+  if (kept.isEmpty) throw FormatException(tr('Il ne resterait rien'));
 
   final out = BytesBuilder(copy: false)
     ..add(Uint8List.sublistView(data, 0, start))

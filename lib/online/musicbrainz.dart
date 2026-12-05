@@ -1,6 +1,7 @@
 /// musicbrainz.org within its rules: who is asking, one request a second.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,7 +9,7 @@ import '../edit/tags.dart';
 import 'web.dart';
 
 const _agent =
-    'RetroPhalene/1.0 ( https://github.com/Lepidopterae1201/retro-flutter )';
+    'PhaleneMusic/1.0 ( https://github.com/Lepidopterae1201/retro-flutter )';
 
 DateTime _last = DateTime(0);
 
@@ -73,7 +74,7 @@ List<Map<Field, String>> parseTracks(Map<String, dynamic> json, int duration) {
       final group = (release['release-group'] ?? {}) as Map;
       final kind = group['secondary-types'] != null
           ? 2
-          : (group['primary-type'] == 'Album' ? 0 : 1);
+          : (group['primary-type'] == tr('Album') ? 0 : 1);
       final media = _list(release['media']);
       final tracks = media.isEmpty ? [] : _list(media.first['track']);
       final number = tracks.isEmpty ? '' : '${tracks.first['number'] ?? ''}';

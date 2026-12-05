@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,9 +26,10 @@ enum Download {
   wifi('Wi-Fi'),
   always('Toujours');
 
-  const Download(this.label);
+  const Download(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// Reads an address. Replaced in tests.

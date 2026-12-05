@@ -1,9 +1,10 @@
+import '../i18n.dart';
 import 'package:path/path.dart' as p;
 
 import 'database.dart';
 
-const unknownAlbum = 'Album inconnu';
-const unknownArtist = 'Artiste inconnu';
+String get unknownAlbum => tr('Album inconnu');
+String get unknownArtist => tr('Artiste inconnu');
 
 /// A named set of songs: an album, an artist or a folder.
 class Group {
@@ -49,7 +50,7 @@ List<Group> albums(Iterable<Song> songs) {
               ? first.albumArtist
               : artists.length == 1
               ? artists.first
-              : 'Artistes variés',
+              : tr('Artistes variés'),
           list,
         );
       }(),
@@ -76,7 +77,7 @@ List<Group> _by(
   ]..sort(_byName);
 }
 
-String count(int songs) => songs > 1 ? '$songs titres' : '$songs titre';
+String count(int songs) => tr(songs > 1 ? '{0} titres' : '{0} titre', [songs]);
 
 /// One entry for each artist, whatever the capitals. [split] finds the artists
 /// of a song that has several.

@@ -1,6 +1,7 @@
 /// The rules of a Jam, as in the Android application.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -22,9 +23,10 @@ enum JamControl {
   vote('Par vote'),
   free('Libre');
 
-  const JamControl(this.label);
+  const JamControl(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// A change decided by the guests, to be applied to the player.

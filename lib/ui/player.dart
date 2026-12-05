@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -67,12 +68,12 @@ class MiniPlayer extends StatelessWidget {
                     PlayButton(app),
                     handler.station != null
                         ? IconButton(
-                            tooltip: 'Arrêter la radio',
+                            tooltip: tr('Arrêter la radio'),
                             onPressed: handler.stopRadio,
                             icon: const Icon(Icons.stop),
                           )
                         : IconButton(
-                            tooltip: 'Suivant',
+                            tooltip: tr('Suivant'),
                             onPressed: handler.skipToNext,
                             icon: const Icon(Icons.skip_next),
                           ),
@@ -97,7 +98,7 @@ class PlayButton extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<bool>(
     stream: app.handler.player.playingStream,
     builder: (context, playing) => IconButton(
-      tooltip: playing.data == true ? 'Pause' : 'Lecture',
+      tooltip: playing.data == true ? tr('Pause') : tr('Lecture'),
       iconSize: size,
       onPressed: playing.data == true ? app.handler.pause : app.handler.play,
       icon: Icon(playing.data == true ? Icons.pause : Icons.play_arrow),
@@ -147,7 +148,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       handler.stopRadio();
                     },
                     icon: const Icon(Icons.stop),
-                    label: const Text('Arrêter la radio'),
+                    label: Text(tr('Arrêter la radio')),
                   ),
                 ],
               ),
@@ -173,7 +174,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 _SpeedAndChapters(widget.app, current.data),
           ),
           IconButton(
-            tooltip: 'Paroles',
+            tooltip: tr('Paroles'),
             icon: const Icon(Icons.lyrics),
             onPressed: () {
               final item = handler.mediaItem.value;
@@ -187,7 +188,7 @@ class _PlayerPageState extends State<PlayerPage> {
             },
           ),
           IconButton(
-            tooltip: 'Tags, commentaires, marqueurs',
+            tooltip: tr('Tags, commentaires, marqueurs'),
             icon: const Icon(Icons.label),
             onPressed: () {
               final item = handler.mediaItem.value;
@@ -206,7 +207,7 @@ class _PlayerPageState extends State<PlayerPage> {
             },
           ),
           IconButton(
-            tooltip: 'File d’attente',
+            tooltip: tr('File d’attente'),
             icon: const Icon(Icons.queue_music),
             onPressed: () => showModalBottomSheet<void>(
               context: context,
@@ -273,6 +274,8 @@ class _PlayerPageState extends State<PlayerPage> {
                           Slider(
                             value: at,
                             max: max,
+                            semanticFormatterCallback: (v) =>
+                                time(Duration(milliseconds: v.round())),
                             onChanged: (v) => setState(() => dragged = v),
                             onChangeEnd: (v) async {
                               await handler.seek(
@@ -304,26 +307,26 @@ class _PlayerPageState extends State<PlayerPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           IconButton(
-                            tooltip: 'Aléatoire',
+                            tooltip: tr('Aléatoire'),
                             color: shuffle ? colors.primary : null,
                             onPressed: handler.toggleShuffle,
                             icon: const Icon(Icons.shuffle),
                           ),
                           IconButton(
-                            tooltip: 'Précédent',
+                            tooltip: tr('Précédent'),
                             iconSize: 36,
                             onPressed: handler.skipToPrevious,
                             icon: const Icon(Icons.skip_previous),
                           ),
                           PlayButton(widget.app, size: 56),
                           IconButton(
-                            tooltip: 'Suivant',
+                            tooltip: tr('Suivant'),
                             iconSize: 36,
                             onPressed: handler.skipToNext,
                             icon: const Icon(Icons.skip_next),
                           ),
                           IconButton(
-                            tooltip: 'Répéter',
+                            tooltip: tr('Répéter'),
                             color: repeat == LoopMode.off
                                 ? null
                                 : colors.primary,
@@ -401,7 +404,7 @@ class _SpeedAndChaptersState extends State<_SpeedAndChapters> {
               leading: Text(time(chapters[i].start)),
               title: Text(
                 chapters[i].title.isEmpty
-                    ? 'Chapitre ${i + 1}'
+                    ? tr('Chapitre {0}', [i + 1])
                     : chapters[i].title,
               ),
               onTap: () {
@@ -422,12 +425,12 @@ class _SpeedAndChaptersState extends State<_SpeedAndChapters> {
       children: [
         if (chapters.isNotEmpty)
           IconButton(
-            tooltip: 'Chapitres',
+            tooltip: tr('Chapitres'),
             icon: const Icon(Icons.list),
             onPressed: _show,
           ),
         PopupMenuButton<double>(
-          tooltip: 'Vitesse',
+          tooltip: tr('Vitesse'),
           icon: const Icon(Icons.speed),
           onSelected: (speed) {
             if (item == null) return;
@@ -482,7 +485,7 @@ class QueueList extends StatelessWidget {
                 subtitle: Text(
                   [
                     if (current.data != null && i == current.data! + 1)
-                      'À suivre',
+                      tr('À suivre'),
                     items[i].artist ?? '',
                   ].join(' · '),
                   maxLines: 1,

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -30,7 +31,7 @@ Uint8List _edited(String path, Uint8List before, Edit edit) {
     // Numbers may be written differently ("03" becomes "3" in MP4).
     if (found != value &&
         int.tryParse(found.split('/').first) != int.tryParse(value)) {
-      throw FormatException('Relecture différente : ${key.label}');
+      throw FormatException(tr('Relecture différente : {0}', [key.label]));
     }
   }
   return after;
@@ -39,7 +40,9 @@ Uint8List _edited(String path, Uint8List before, Edit edit) {
 /// Writes a change into a file; a failure leaves it as it was.
 void writeFileSync(String path, Edit edit, {String? keep}) {
   if (!canEdit(path)) {
-    throw FormatException('Format non modifiable : ${p.extension(path)}');
+    throw FormatException(
+      tr('Format non modifiable : {0}', [p.extension(path)]),
+    );
   }
   final before = File(path).readAsBytesSync();
   replaceFile(path, _edited(path, before, edit), keep: keep);
@@ -70,7 +73,7 @@ void replaceFile(String path, Uint8List after, {String? keep}) {
   try {
     file.writeAsBytesSync(after, flush: true);
     if (!listEquals(file.readAsBytesSync(), after)) {
-      throw const FileSystemException('Écriture incomplète');
+      throw FileSystemException(tr('Écriture incomplète'));
     }
   } catch (_) {
     // If this fails too, the copy stays.

@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -79,7 +80,11 @@ class JamHost extends ChangeNotifier implements JamPort {
     if (songs.isEmpty) {
       await _player.clear();
     } else {
-      await _player.playAll(songs.map(itemOf).toList(), play: false);
+      await _player.playAll(
+        songs.map(itemOf).toList(),
+        shuffle: false,
+        play: false,
+      );
     }
     session = next;
     _server = server;
@@ -119,6 +124,7 @@ class JamHost extends ChangeNotifier implements JamPort {
         if (isGuestSong(queue[i].id)) await _player.removeQueueItemAt(i);
       }
     }
+    await _player.recallShuffle();
     final inbox = await _inbox();
     if (inbox.existsSync()) inbox.deleteSync(recursive: true);
     _paths.clear();
@@ -269,7 +275,7 @@ class JamHost extends ChangeNotifier implements JamPort {
     if (jam == null) return;
     jam.owners[jam.idOf(item.id)] = guest;
     if (_player.queue.value.isEmpty) {
-      await _player.playAll([item], play: false);
+      await _player.playAll([item], shuffle: false, play: false);
     } else {
       await _player.addAll([item]);
     }
@@ -386,7 +392,7 @@ class JamHost extends ChangeNotifier implements JamPort {
     final folder = Directory(
       Platform.isAndroid
           ? '/storage/emulated/0/Music/Jam'
-          : p.join(app.documents, 'music', 'Jam'),
+          : p.join(app.documents, 'music', tr('Jam')),
     );
     var kept = 0;
     for (final item in keepable) {

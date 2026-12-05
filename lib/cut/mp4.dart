@@ -3,6 +3,7 @@
 /// not: their times would be wrong. Fragmented files become ordinary ones.
 library;
 
+import '../i18n.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -39,7 +40,7 @@ List<_Box> _boxes(Uint8List b) {
       size = b.length - at;
     }
     if (size < header || at + size > b.length) {
-      throw const FormatException('Fichier MP4 illisible');
+      throw FormatException(tr('Fichier MP4 illisible'));
     }
     found.add(
       _Box(
@@ -198,14 +199,14 @@ Uint8List cutMp4(Uint8List file, CutPlan plan) {
   final ftyp = top.where((b) => b.name == 'ftyp').firstOrNull;
   final moov = top.where((b) => b.name == 'moov').firstOrNull?.data;
   if (ftyp == null || moov == null) {
-    throw const FormatException('Fichier MP4 illisible');
+    throw FormatException(tr('Fichier MP4 illisible'));
   }
   final trak = _boxes(moov).where((b) {
     if (b.name != 'trak') return false;
     final hdlr = _find(b.data, ['mdia', 'hdlr']);
     return hdlr != null && latin1.decode(hdlr.data.sublist(8, 12)) == 'soun';
   }).firstOrNull;
-  if (trak == null) throw const FormatException('Pas de piste audio');
+  if (trak == null) throw FormatException(tr('Pas de piste audio'));
   final tkhd = _find(trak.data, ['tkhd'])!.data;
   final mdia = _find(trak.data, ['mdia'])!.data;
   final mdhd = _find(mdia, ['mdhd'])!.data;
@@ -213,12 +214,12 @@ Uint8List cutMp4(Uint8List file, CutPlan plan) {
   final stbl = _find(minf, ['stbl'])!.data;
   final stsd = _find(stbl, ['stsd'])!.data;
   if (latin1.decode(stsd.sublist(12, 16)) == 'enca') {
-    throw const FormatException('Fichier protégé');
+    throw FormatException(tr('Fichier protégé'));
   }
   final id = ByteData.sublistView(tkhd).getUint32(tkhd[0] == 1 ? 20 : 12);
   var samples = _listed(stbl);
   if (samples.isEmpty) samples = _fragmented(file, moov, id);
-  if (samples.isEmpty) throw const FormatException('Fichier MP4 illisible');
+  if (samples.isEmpty) throw FormatException(tr('Fichier MP4 illisible'));
 
   final scale = _scale(mdhd);
   final kept = <_Sample>[];
@@ -227,7 +228,7 @@ Uint8List cutMp4(Uint8List file, CutPlan plan) {
     if (plan.keeps(time * 1000 ~/ scale)) kept.add(sample);
     time += sample.duration;
   }
-  if (kept.isEmpty) throw const FormatException('Il ne resterait rien');
+  if (kept.isEmpty) throw FormatException(tr('Il ne resterait rien'));
   final length = kept.fold(0, (sum, s) => sum + s.duration);
   final mvhd = _find(moov, ['mvhd'])!.data;
   final movieLength = length * _scale(mvhd) ~/ scale;
@@ -298,7 +299,7 @@ Uint8List cutMp4(Uint8List file, CutPlan plan) {
     ..add(header);
   for (final s in kept) {
     if (s.offset + s.size > file.length) {
-      throw const FormatException('Fichier MP4 tronqué');
+      throw FormatException(tr('Fichier MP4 tronqué'));
     }
     out.add(Uint8List.sublistView(file, s.offset, s.offset + s.size));
   }

@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The accent colour chosen by the user, applied to the whole application.
+/// The accent colour and light or dark mode chosen by the user.
 class Accent extends ValueNotifier<Color> {
   Accent(this._preferences)
-    : super(Color(_preferences.getInt(_key) ?? choices.first.toARGB32()));
+    : mode = ValueNotifier(
+        ThemeMode.values.asNameMap()[_preferences.getString(_modeKey)] ??
+            ThemeMode.system,
+      ),
+      super(Color(_preferences.getInt(_key) ?? choices.first.toARGB32()));
+
+  static const _modeKey = 'theme_mode';
+  final ValueNotifier<ThemeMode> mode;
+
+  void chooseMode(ThemeMode chosen) {
+    mode.value = chosen;
+    _preferences.setString(_modeKey, chosen.name);
+  }
 
   static const _key = 'accent';
   static const choices = [

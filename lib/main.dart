@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/database.dart';
 import 'data/filters.dart';
 import 'data/library.dart';
+import 'data/playlists.dart';
+import 'data/search_history.dart';
 import 'player/handler.dart';
 import 'ui/common.dart';
 import 'ui/navigation.dart';
@@ -32,8 +34,9 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final documents = await getApplicationDocumentsDirectory();
   // iOS only shows the application its own folder; Android shares the device's.
+  final database = AppDatabase();
   final library = Library(
-    AppDatabase(),
+    database,
     roots: [
       documents.path,
       if (Platform.isAndroid) ...[
@@ -51,6 +54,8 @@ Future<void> main() async {
     Navigation(preferences),
     Accent(preferences),
     Filters(preferences),
+    PlaylistStore(database, documents.path),
+    SearchHistory(preferences),
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {
@@ -67,12 +72,13 @@ class PhaleneApp extends StatelessWidget {
   final App app;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: app.theme,
-    builder: (context, accent, _) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([app.theme, app.theme.mode]),
+    builder: (context, _) => MaterialApp(
       title: 'Retro Phalène',
-      theme: Accent.of(accent, Brightness.light),
-      darkTheme: Accent.of(accent, Brightness.dark),
+      theme: Accent.of(app.theme.value, Brightness.light),
+      darkTheme: Accent.of(app.theme.value, Brightness.dark),
+      themeMode: app.theme.mode.value,
       home: Shell(app),
     ),
   );

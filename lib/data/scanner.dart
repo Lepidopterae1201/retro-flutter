@@ -25,12 +25,13 @@ class Found {
     this.track = 0,
     this.disc = 0,
     this.durationMs = 0,
+    this.year = 0,
     required this.size,
     required this.modified,
   });
 
   final String path, title, artist, album, albumArtist, genre;
-  final int track, disc, durationMs, size, modified;
+  final int track, disc, durationMs, year, size, modified;
 }
 
 /// Size and date of a file, enough to tell whether to read it again.
@@ -63,6 +64,7 @@ Found read(File file, FileStat stat) {
       track: tags.trackNumber ?? 0,
       disc: tags.discNumber ?? 0,
       durationMs: tags.duration?.inMilliseconds ?? 0,
+      year: tags.year?.year ?? 0,
       size: stat.size,
       modified: stat.modified.millisecondsSinceEpoch,
     );

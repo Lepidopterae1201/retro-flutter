@@ -14,6 +14,7 @@ Song song(String path, [int seconds = 100]) => Song(
   track: 0,
   disc: 0,
   durationMs: seconds * 1000,
+  year: 0,
   size: 0,
   modified: 0,
   added: DateTime(2026),

@@ -7,6 +7,7 @@ enum Destination {
   albums('Albums', Icons.album),
   artists('Artistes', Icons.person),
   folders('Dossiers', Icons.folder),
+  playlists('Playlists', Icons.queue_music),
   search('Recherche', Icons.search),
   settings('Réglages', Icons.settings);
 

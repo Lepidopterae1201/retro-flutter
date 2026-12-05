@@ -60,6 +60,7 @@ class Library {
         track: f.track,
         disc: f.disc,
         durationMs: f.durationMs,
+        year: Value(f.year),
         size: f.size,
         modified: f.modified,
         added: now,

@@ -6,6 +6,7 @@ import 'common.dart';
 import 'navigation.dart';
 import 'pages.dart';
 import 'player.dart';
+import 'playlists.dart';
 import 'trials.dart';
 
 /// The main screen: the chosen page, the mini player and the bottom bar.
@@ -41,7 +42,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) widget.app.handler.save();
   }
 
-  Widget page(Destination destination, List<Song> all) {
+  Widget page(Destination destination, List<Song> all, List<Song> every) {
     final app = widget.app;
     return switch (destination) {
       Destination.songs => SongsPage(app, all),
@@ -53,6 +54,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ),
       Destination.artists => GroupsPage(app, artists(all), icon: Icons.person),
       Destination.folders => GroupsPage(app, folders(all), icon: Icons.folder),
+      Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
       Destination.settings => SettingsPage(app, trials: (_) => TrialsPage(app)),
     };
@@ -81,7 +83,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           body: StreamBuilder<List<Song>>(
             stream: songs,
             builder: (context, all) => all.hasData
-                ? page(current, widget.app.filters.apply(all.data!))
+                ? page(current, widget.app.filters.apply(all.data!), all.data!)
                 : const Center(child: CircularProgressIndicator()),
           ),
           bottomNavigationBar: Column(

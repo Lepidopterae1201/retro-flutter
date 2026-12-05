@@ -9,6 +9,7 @@ import '../data/grouping.dart';
 import 'common.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
+import 'playlists.dart';
 import 'theme.dart';
 
 /// Copies chosen files into the application and reads them.
@@ -166,7 +167,18 @@ class GroupPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(group.title)),
+    appBar: AppBar(
+      title: Text(group.title),
+      actions: [
+        Builder(
+          builder: (context) => IconButton(
+            tooltip: 'Tout ajouter à une playlist',
+            icon: const Icon(Icons.playlist_add),
+            onPressed: () => addToPlaylist(context, app, group.songs),
+          ),
+        ),
+      ],
+    ),
     body: SongList(app, group.songs),
   );
 }
@@ -190,6 +202,34 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
+  void _remember() => widget.app.history.add(field.text);
+
+  /// Recent searches, offered while the field is empty.
+  Widget _history() {
+    final history = widget.app.history;
+    final past = history.all;
+    return ListView(
+      children: [
+        for (final query in past)
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(query),
+            trailing: IconButton(
+              tooltip: 'Oublier',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => history.remove(query)),
+            ),
+            onTap: () => setState(() => field.text = query),
+          ),
+        if (past.isNotEmpty)
+          TextButton(
+            onPressed: () => setState(history.clear),
+            child: const Text('Effacer l’historique'),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final found = search(widget.songs, field.text);
@@ -210,12 +250,15 @@ class _SearchPageState extends State<SearchPage> {
                 ),
             ],
             onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _remember(),
           ),
         ),
         Expanded(
-          child: field.text.isNotEmpty && found.isEmpty
+          child: field.text.isEmpty
+              ? _history()
+              : found.isEmpty
               ? const Center(child: Text('Aucun résultat'))
-              : SongList(widget.app, found),
+              : SongList(widget.app, found, onPlay: _remember),
         ),
       ],
     );
@@ -231,7 +274,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([app.navigation, app.theme]),
+      listenable: Listenable.merge([app.navigation, app.theme, app.theme.mode]),
       builder: (context, _) => ListView(
         children: [
           ListTile(
@@ -251,6 +294,19 @@ class SettingsPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: (_) => FiltersPage(app)),
+            ),
+          ),
+          const ListTile(title: Text('Thème')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('Système')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Clair')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Sombre')),
+              ],
+              selected: {app.theme.mode.value},
+              onSelectionChanged: (s) => app.theme.chooseMode(s.single),
             ),
           ),
           const ListTile(title: Text('Couleur d’accent')),

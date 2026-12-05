@@ -15,6 +15,7 @@ class Songs extends Table {
   IntColumn get track => integer()();
   IntColumn get disc => integer()();
   IntColumn get durationMs => integer()();
+  IntColumn get year => integer().withDefault(const Constant(0))();
 
   /// Size and date tell whether the file changed since it was read.
   IntColumn get size => integer()();
@@ -22,11 +23,47 @@ class Songs extends Table {
   DateTimeColumn get added => dateTime()();
 }
 
-@DriftDatabase(tables: [Songs])
+class Playlists extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+
+  /// How the songs are shown. The saved order stays the manual one.
+  TextColumn get sort => text().withDefault(const Constant('manual'))();
+}
+
+/// A song of a playlist. It is known by its file, so that it comes back if the
+/// file disappears for a while.
+class Entries extends Table {
+  IntColumn get playlist =>
+      integer().references(Playlists, #id, onDelete: KeyAction.cascade)();
+
+  /// Relative when the file is in the application's folder, which iOS moves.
+  TextColumn get path => text()();
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {playlist, path};
+}
+
+@DriftDatabase(tables: [Songs, Playlists, Entries])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'retro_phalene'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(songs, songs.year);
+        await m.createTable(playlists);
+        await m.createTable(entries);
+        // Every file is read again, to learn its year.
+        await customStatement('UPDATE songs SET modified = -1');
+      }
+    },
+    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+  );
 }

@@ -5,19 +5,32 @@ import '../data/database.dart';
 import '../data/filters.dart';
 import '../data/grouping.dart';
 import '../data/library.dart';
+import '../data/playlists.dart';
+import '../data/search_history.dart';
 import '../player/handler.dart';
 import 'navigation.dart';
+import 'playlists.dart';
 import 'theme.dart';
 
 /// What every page needs.
 class App {
-  App(this.library, this.handler, this.navigation, this.theme, this.filters);
+  App(
+    this.library,
+    this.handler,
+    this.navigation,
+    this.theme,
+    this.filters,
+    this.playlists,
+    this.history,
+  );
 
   final Library library;
   final Handler handler;
   final Navigation navigation;
   final Accent theme;
   final Filters filters;
+  final PlaylistStore playlists;
+  final SearchHistory history;
 }
 
 String time(Duration d) {
@@ -68,79 +81,122 @@ class Cover extends StatelessWidget {
 
 /// A list of songs: tapping plays the list from there.
 class SongList extends StatelessWidget {
-  const SongList(this.app, this.songs, {super.key, this.header = true});
+  const SongList(
+    this.app,
+    this.songs, {
+    super.key,
+    this.header = true,
+    this.onPlay,
+    this.onRemove,
+    this.onMove,
+  });
 
   final App app;
   final List<Song> songs;
   final bool header;
+  final VoidCallback? onPlay;
 
-  void _play(int index, {bool shuffle = false}) => app.handler.playAll(
-    songs.map(itemOf).toList(),
-    index: index,
-    shuffle: shuffle,
+  /// Set for the songs of a playlist.
+  final void Function(Song)? onRemove;
+
+  /// When set, songs can be dragged to another place.
+  final void Function(int from, int to)? onMove;
+
+  void _play(int index, {bool shuffle = false}) {
+    onPlay?.call();
+    app.handler.playAll(
+      songs.map(itemOf).toList(),
+      index: index,
+      shuffle: shuffle,
+    );
+  }
+
+  Widget _header() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(count(songs.length))),
+        FilledButton.tonalIcon(
+          onPressed: () => _play(
+            DateTime.now().microsecondsSinceEpoch % songs.length,
+            shuffle: true,
+          ),
+          icon: const Icon(Icons.shuffle),
+          label: const Text('Aléatoire'),
+        ),
+      ],
+    ),
   );
+
+  Widget _tile(int index) {
+    final song = songs[index];
+    final menu = SongMenu(app, song, onRemove: onRemove);
+    return ListTile(
+      key: ValueKey(song.path),
+      leading: Cover(song.path),
+      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        [
+          artistOf(song),
+          if (song.durationMs > 0)
+            time(Duration(milliseconds: song.durationMs)),
+        ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: () => _play(index),
+      trailing: onMove == null
+          ? menu
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                menu,
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.drag_handle),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final extra = header && songs.isNotEmpty ? 1 : 0;
+    final top = header && songs.isNotEmpty;
+    if (onMove != null) {
+      return ReorderableListView.builder(
+        header: top ? _header() : null,
+        buildDefaultDragHandles: false,
+        itemCount: songs.length,
+        onReorder: (from, to) => onMove!(from, to > from ? to - 1 : to),
+        itemBuilder: (context, i) => _tile(i),
+      );
+    }
+    final extra = top ? 1 : 0;
     return Scrollbar(
       interactive: true,
       child: ListView.builder(
         itemCount: songs.length + extra,
-        itemBuilder: (context, position) {
-          if (position < extra) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(
-                children: [
-                  Expanded(child: Text(count(songs.length))),
-                  FilledButton.tonalIcon(
-                    onPressed: () => _play(
-                      DateTime.now().microsecondsSinceEpoch % songs.length,
-                      shuffle: true,
-                    ),
-                    icon: const Icon(Icons.shuffle),
-                    label: const Text('Aléatoire'),
-                  ),
-                ],
-              ),
-            );
-          }
-          final index = position - extra;
-          final song = songs[index];
-          return ListTile(
-            leading: Cover(song.path),
-            title: Text(
-              song.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              [
-                artistOf(song),
-                if (song.durationMs > 0)
-                  time(Duration(milliseconds: song.durationMs)),
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => _play(index),
-            trailing: SongMenu(app, song),
-          );
-        },
+        itemBuilder: (context, i) => i < extra ? _header() : _tile(i - extra),
       ),
     );
   }
 }
 
 class SongMenu extends StatelessWidget {
-  const SongMenu(this.app, this.song, {super.key});
+  const SongMenu(this.app, this.song, {super.key, this.onRemove});
 
   final App app;
   final Song song;
+  final void Function(Song)? onRemove;
 
   @override
   Widget build(BuildContext context) {
+    // The menu's own context is gone once an entry is chosen.
+    final page = context;
     return PopupMenuButton<VoidCallback>(
       onSelected: (action) => action(),
       itemBuilder: (context) => [
@@ -152,6 +208,15 @@ class SongMenu extends StatelessWidget {
           value: () => app.handler.addQueueItem(itemOf(song)),
           child: const Text('Ajouter à la file'),
         ),
+        PopupMenuItem(
+          value: () => addToPlaylist(page, app, [song]),
+          child: const Text('Ajouter à une playlist'),
+        ),
+        if (onRemove != null)
+          PopupMenuItem(
+            value: () => onRemove!(song),
+            child: const Text('Retirer de la playlist'),
+          ),
       ],
     );
   }

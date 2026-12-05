@@ -23,6 +23,7 @@ Song song(
   track: track,
   disc: 0,
   durationMs: 0,
+  year: 0,
   size: 0,
   modified: 0,
   added: DateTime(2026),
@@ -73,7 +74,7 @@ void main() {
     expect(time(const Duration(hours: 1, seconds: 5)), '1:00:05');
   });
 
-  testWidgets('all six pages can be reached on a narrow screen', (
+  testWidgets('every page can be reached on a narrow screen', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 700);

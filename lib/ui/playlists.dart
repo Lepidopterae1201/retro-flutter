@@ -1,15 +1,18 @@
 import 'dart:convert';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Action;
 import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
+import '../player/handler.dart';
 import 'common.dart';
 import 'player.dart';
+import 'selection.dart';
 
 void _say(ScaffoldMessengerState messenger, String text) =>
     messenger.showSnackBar(SnackBar(content: Text(text)));
@@ -141,35 +144,97 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (name != null) await widget.app.playlists.create(name);
   }
 
+  /// The songs of several playlists, one after the other.
+  Future<List<Song>> _songsOf(List<int> ids) async {
+    final byPath = {for (final s in widget.songs) s.path: s};
+    return [
+      for (final id in ids)
+        for (final path in await widget.app.playlists.watchPaths(id).first)
+          ?byPath[path],
+    ];
+  }
+
+  Future<void> _deleteAll(List<int> ids) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Supprimer ${ids.length} playlist(s) ?'),
+        content: const Text('Les fichiers sont conservés.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    for (final id in ids) {
+      await widget.app.playlists.delete(id);
+    }
+  }
+
+  List<Action<int>> _actions() {
+    final handler = widget.app.handler;
+    Future<void> with_(
+      List<int> ids,
+      Future<void> Function(List<MediaItem>) act,
+    ) async => act((await _songsOf(ids)).map(itemOf).toList());
+    return [
+      Action('Supprimer', _deleteAll, icon: Icons.delete),
+      Action('Lire', (ids) => with_(ids, handler.playAll)),
+      Action('Lire ensuite', (ids) => with_(ids, handler.playNextAll)),
+      Action('Ajouter à la file', (ids) => with_(ids, handler.addAll)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: lists,
-    builder: (context, found) => ListView(
-      children: [
-        ListTile(
-          leading: const Icon(Icons.add),
-          title: const Text('Nouvelle playlist'),
-          onTap: _create,
-        ),
-        ListTile(
-          leading: const Icon(Icons.file_open),
-          title: const Text('Importer un fichier M3U'),
-          onTap: () => _import(context, widget.app, widget.songs),
-        ),
-        const Divider(),
-        for (final (list, size) in found.data ?? <(Playlist, int)>[])
-          ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.queue_music)),
-            title: Text(list.name),
-            subtitle: Text(count(size)),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => PlaylistPage(widget.app, list.id),
-              ),
-            ),
-          ),
+    builder: (context, found) => Selectable<int>(
+      items: [
+        for (final (list, _) in found.data ?? <(Playlist, int)>[]) list.id,
       ],
+      actions: _actions(),
+      builder: (context, chosen, toggle) => ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('Nouvelle playlist'),
+            onTap: _create,
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_open),
+            title: const Text('Importer un fichier M3U'),
+            onTap: () => _import(context, widget.app, widget.songs),
+          ),
+          const Divider(),
+          for (final (list, size) in found.data ?? <(Playlist, int)>[])
+            ListTile(
+              selected: chosen.contains(list.id),
+              leading: CircleAvatar(
+                child: Icon(
+                  chosen.contains(list.id) ? Icons.check : Icons.queue_music,
+                ),
+              ),
+              title: Text(list.name),
+              subtitle: Text(count(size)),
+              onTap: chosen.isEmpty
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => PlaylistPage(widget.app, list.id),
+                      ),
+                    )
+                  : () => toggle(list.id),
+              onLongPress: () => toggle(list.id),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -299,6 +364,8 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 : SongList(
                     widget.app,
                     shown,
+                    // A playlist shows even what the library hides.
+                    canHide: false,
                     onRemove: (s) =>
                         widget.app.playlists.remove(widget.id, s.path),
                     onMove: sort == PlaylistSort.manual

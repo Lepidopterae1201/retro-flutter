@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/material.dart' hide Action;
 
 import '../data/covers.dart';
 import '../data/database.dart';
@@ -10,6 +11,7 @@ import '../data/search_history.dart';
 import '../player/handler.dart';
 import 'navigation.dart';
 import 'playlists.dart';
+import 'selection.dart';
 import 'theme.dart';
 
 /// What every page needs.
@@ -79,6 +81,25 @@ class Cover extends StatelessWidget {
   }
 }
 
+/// What can be done with several songs, or with everything in several groups.
+List<Action<K>> songActions<K>(
+  BuildContext context,
+  App app,
+  List<Song> Function(List<K>) songs,
+) {
+  List<MediaItem> items(List<K> chosen) => songs(chosen).map(itemOf).toList();
+  return [
+    Action(
+      'Ajouter à une playlist',
+      (chosen) => addToPlaylist(context, app, songs(chosen)),
+      icon: Icons.playlist_add,
+    ),
+    Action('Lire', (chosen) => app.handler.playAll(items(chosen))),
+    Action('Lire ensuite', (chosen) => app.handler.playNextAll(items(chosen))),
+    Action('Ajouter à la file', (chosen) => app.handler.addAll(items(chosen))),
+  ];
+}
+
 /// A list of songs: tapping plays the list from there.
 class SongList extends StatelessWidget {
   const SongList(
@@ -89,6 +110,7 @@ class SongList extends StatelessWidget {
     this.onPlay,
     this.onRemove,
     this.onMove,
+    this.canHide = true,
   });
 
   final App app;
@@ -101,6 +123,9 @@ class SongList extends StatelessWidget {
 
   /// When set, songs can be dragged to another place.
   final void Function(int from, int to)? onMove;
+
+  /// Whether chosen songs can be left out of the library from here.
+  final bool canHide;
 
   void _play(int index, {bool shuffle = false}) {
     onPlay?.call();
@@ -128,12 +153,18 @@ class SongList extends StatelessWidget {
     ),
   );
 
-  Widget _tile(int index) {
+  Widget _tile(int index, Set<Song> chosen, void Function(Song) toggle) {
     final song = songs[index];
     final menu = SongMenu(app, song, onRemove: onRemove);
     return ListTile(
       key: ValueKey(song.path),
-      leading: Cover(song.path),
+      selected: chosen.contains(song),
+      leading: chosen.contains(song)
+          ? const SizedBox.square(
+              dimension: 48,
+              child: Icon(Icons.check_circle),
+            )
+          : Cover(song.path),
       title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [
@@ -144,8 +175,11 @@ class SongList extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      onTap: () => _play(index),
-      trailing: onMove == null
+      onTap: chosen.isEmpty ? () => _play(index) : () => toggle(song),
+      onLongPress: () => toggle(song),
+      trailing: chosen.isNotEmpty
+          ? null
+          : onMove == null
           ? menu
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -165,23 +199,46 @@ class SongList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = header && songs.isNotEmpty;
-    if (onMove != null) {
-      return ReorderableListView.builder(
-        header: top ? _header() : null,
-        buildDefaultDragHandles: false,
-        itemCount: songs.length,
-        onReorder: (from, to) => onMove!(from, to > from ? to - 1 : to),
-        itemBuilder: (context, i) => _tile(i),
-      );
-    }
-    final extra = top ? 1 : 0;
-    return Scrollbar(
-      interactive: true,
-      child: ListView.builder(
-        itemCount: songs.length + extra,
-        itemBuilder: (context, i) => i < extra ? _header() : _tile(i - extra),
-      ),
+    // The list's own context goes away with some actions.
+    final page = context;
+    return Selectable<Song>(
+      items: songs,
+      actions: [
+        ...songActions<Song>(page, app, (chosen) => chosen),
+        if (canHide)
+          Action('Masquer de la bibliothèque', (chosen) {
+            for (final song in chosen) {
+              app.filters.hide(song.path);
+            }
+          }),
+        if (onRemove != null)
+          Action(
+            'Retirer de la playlist',
+            (chosen) => chosen.forEach(onRemove!),
+          ),
+      ],
+      builder: (context, chosen, toggle) {
+        // The bar of actions takes the place of the header.
+        final top = header && songs.isNotEmpty && chosen.isEmpty;
+        if (onMove != null) {
+          return ReorderableListView.builder(
+            header: top ? _header() : null,
+            buildDefaultDragHandles: false,
+            itemCount: songs.length,
+            onReorder: (from, to) => onMove!(from, to > from ? to - 1 : to),
+            itemBuilder: (context, i) => _tile(i, chosen, toggle),
+          );
+        }
+        final extra = top ? 1 : 0;
+        return Scrollbar(
+          interactive: true,
+          child: ListView.builder(
+            itemCount: songs.length + extra,
+            itemBuilder: (context, i) =>
+                i < extra ? _header() : _tile(i - extra, chosen, toggle),
+          ),
+        );
+      },
     );
   }
 }

@@ -74,9 +74,7 @@ void main() {
     expect(time(const Duration(hours: 1, seconds: 5)), '1:00:05');
   });
 
-  testWidgets('every page can be reached on a narrow screen', (
-    tester,
-  ) async {
+  testWidgets('every page can be reached on a narrow screen', (tester) async {
     tester.view.physicalSize = const Size(360, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

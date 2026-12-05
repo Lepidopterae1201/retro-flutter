@@ -1,7 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Action;
 import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
@@ -10,6 +10,7 @@ import 'common.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
 import 'playlists.dart';
+import 'selection.dart';
 import 'theme.dart';
 
 /// Copies chosen files into the application and reads them.
@@ -76,57 +77,122 @@ class GroupsPage extends StatelessWidget {
     MaterialPageRoute<void>(builder: (_) => GroupPage(app, group)),
   );
 
+  List<Action<String>> _actions(BuildContext context) {
+    // A group is known by its first song: no song is in two groups.
+    List<Group> of(List<String> chosen) {
+      final byKey = {for (final g in groups) g.songs.first.path: g};
+      return [for (final key in chosen) ?byKey[key]];
+    }
+
+    void folders(List<String> chosen, void Function(String) to) {
+      for (final path in chosen) {
+        to(p.dirname(path));
+      }
+    }
+
+    return [
+      ...songActions<String>(
+        context,
+        app,
+        (chosen) => [for (final g in of(chosen)) ...g.songs],
+      ),
+      if (icon == Icons.folder) ...[
+        Action(
+          'Exclure (liste noire)',
+          (chosen) => folders(chosen, app.filters.exclude),
+        ),
+        Action(
+          'Ajouter à la liste blanche',
+          (chosen) => folders(chosen, app.filters.allow),
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (groups.isEmpty) {
       return const Center(child: Text('Rien à afficher.'));
     }
-    if (!grid) {
-      return ListView.builder(
-        itemCount: groups.length,
-        itemBuilder: (context, i) => ListTile(
-          leading: CircleAvatar(child: Icon(icon)),
-          title: Text(groups[i].title),
-          subtitle: Text(groups[i].subtitle),
-          trailing: icon == Icons.folder ? FolderMenu(app, groups[i]) : null,
-          onTap: () => _open(context, groups[i]),
-        ),
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final columns = (box.maxWidth / 180).floor().clamp(2, 8);
-        final width = (box.maxWidth - 12 * (columns + 1)) / columns;
-        return GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: width + MediaQuery.textScalerOf(context).scale(44),
-          ),
-          itemCount: groups.length,
-          itemBuilder: (context, i) => InkWell(
-            onTap: () => _open(context, groups[i]),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Cover(groups[i].songs.first.path, size: width),
-                Text(
-                  groups[i].title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                Text(
-                  groups[i].subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+    final keys = [for (final g in groups) g.songs.first.path];
+    return Selectable<String>(
+      items: keys,
+      actions: _actions(context),
+      builder: (context, chosen, toggle) {
+        VoidCallback tap(int i) => chosen.isEmpty
+            ? () => _open(context, groups[i])
+            : () => toggle(keys[i]);
+        if (!grid) {
+          return ListView.builder(
+            itemCount: groups.length,
+            itemBuilder: (context, i) => ListTile(
+              selected: chosen.contains(keys[i]),
+              leading: CircleAvatar(
+                child: Icon(chosen.contains(keys[i]) ? Icons.check : icon),
+              ),
+              title: Text(groups[i].title),
+              subtitle: Text(groups[i].subtitle),
+              trailing: icon == Icons.folder && chosen.isEmpty
+                  ? FolderMenu(app, groups[i])
+                  : null,
+              onTap: tap(i),
+              onLongPress: () => toggle(keys[i]),
             ),
-          ),
+          );
+        }
+        return LayoutBuilder(
+          builder: (context, box) {
+            final columns = (box.maxWidth / 180).floor().clamp(2, 8);
+            final width = (box.maxWidth - 12 * (columns + 1)) / columns;
+            return GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent:
+                    width + MediaQuery.textScalerOf(context).scale(44),
+              ),
+              itemCount: groups.length,
+              itemBuilder: (context, i) => InkWell(
+                onTap: tap(i),
+                onLongPress: () => toggle(keys[i]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Stack(
+                      children: [
+                        Cover(groups[i].songs.first.path, size: width),
+                        if (chosen.contains(keys[i]))
+                          Positioned.fill(
+                            child: ColoredBox(
+                              color: Colors.black54,
+                              child: Icon(
+                                Icons.check_circle,
+                                size: width / 3,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      groups[i].title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      groups[i].subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -179,7 +245,10 @@ class GroupPage extends StatelessWidget {
         ),
       ],
     ),
-    body: SongList(app, group.songs),
+    body: ListenableBuilder(
+      listenable: app.filters,
+      builder: (context, _) => SongList(app, app.filters.apply(group.songs)),
+    ),
   );
 }
 

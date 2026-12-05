@@ -155,16 +155,20 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     });
   }
 
-  Future<void> playNext(MediaItem item) =>
-      _insert((player.currentIndex ?? -1) + 1, item);
+  Future<void> playNext(MediaItem item) => playNextAll([item]);
+
+  Future<void> playNextAll(List<MediaItem> items) =>
+      _insert((player.currentIndex ?? -1) + 1, items);
 
   @override
-  Future<void> addQueueItem(MediaItem mediaItem) =>
-      _insert(queue.value.length, mediaItem);
+  Future<void> addQueueItem(MediaItem mediaItem) => addAll([mediaItem]);
 
-  Future<void> _insert(int index, MediaItem item) async {
-    if (queue.value.isEmpty) return playAll([item]);
-    await player.insertAudioSource(index, _source(item));
+  Future<void> addAll(List<MediaItem> items) =>
+      _insert(queue.value.length, items);
+
+  Future<void> _insert(int index, List<MediaItem> items) async {
+    if (queue.value.isEmpty) return playAll(items);
+    await player.insertAudioSources(index, items.map(_source).toList());
     await save();
   }
 

@@ -83,7 +83,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           body: StreamBuilder<List<Song>>(
             stream: songs,
             builder: (context, all) => all.hasData
-                ? page(current, widget.app.filters.apply(all.data!), all.data!)
+                ? KeyedSubtree(
+                    key: ValueKey(current),
+                    child: page(
+                      current,
+                      widget.app.filters.apply(all.data!),
+                      all.data!,
+                    ),
+                  )
                 : const Center(child: CircularProgressIndicator()),
           ),
           bottomNavigationBar: Column(

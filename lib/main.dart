@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -14,6 +15,8 @@ import 'data/library.dart';
 import 'data/playlists.dart';
 import 'data/search_history.dart';
 import 'player/handler.dart';
+import 'tags/annotations.dart';
+import 'tags/settings.dart';
 import 'ui/common.dart';
 import 'ui/navigation.dart';
 import 'ui/shell.dart';
@@ -35,8 +38,16 @@ Future<void> main() async {
   final documents = await getApplicationDocumentsDirectory();
   // iOS only shows the application its own folder; Android shares the device's.
   final database = AppDatabase();
+  final annotations = Annotations(database, documents.path);
+  handler.onListen = (item) => annotations.addListen(
+    item.id,
+    title: item.title,
+    artist: item.artist ?? '',
+    durationMs: item.duration?.inMilliseconds ?? 0,
+  );
   final library = Library(
     database,
+    annotations: annotations,
     roots: [
       documents.path,
       if (Platform.isAndroid) ...[
@@ -56,6 +67,8 @@ Future<void> main() async {
     Filters(preferences),
     PlaylistStore(database, documents.path),
     SearchHistory(preferences),
+    annotations,
+    ArtistSettings(preferences),
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {
@@ -75,6 +88,10 @@ class PhaleneApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([app.theme, app.theme.mode]),
     builder: (context, _) => MaterialApp(
+      // The application is in French, date pickers included.
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'Retro Phalène',
       theme: Accent.of(app.theme.value, Brightness.light),
       darkTheme: Accent.of(app.theme.value, Brightness.dark),

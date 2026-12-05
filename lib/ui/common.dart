@@ -9,6 +9,10 @@ import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
 import '../player/handler.dart';
+import '../tags/annotations.dart';
+import '../tags/logic.dart';
+import '../tags/settings.dart';
+import '../tags/ui.dart';
 import 'navigation.dart';
 import 'playlists.dart';
 import 'selection.dart';
@@ -24,6 +28,8 @@ class App {
     this.filters,
     this.playlists,
     this.history,
+    this.annotations,
+    this.artists,
   );
 
   final Library library;
@@ -33,6 +39,8 @@ class App {
   final Filters filters;
   final PlaylistStore playlists;
   final SearchHistory history;
+  final Annotations annotations;
+  final ArtistSettings artists;
 }
 
 String time(Duration d) {
@@ -97,6 +105,15 @@ List<Action<K>> songActions<K>(
     Action('Lire', (chosen) => app.handler.playAll(items(chosen))),
     Action('Lire ensuite', (chosen) => app.handler.playNextAll(items(chosen))),
     Action('Ajouter à la file', (chosen) => app.handler.addAll(items(chosen))),
+    Action('Ajouter un tag', (c) => tagSongs(context, app, songs(c))),
+    Action('Retirer un tag', (c) => untagSongs(context, app, songs(c))),
+    Action('Commenter', (c) => commentSongs(context, app, songs(c))),
+    Action('Séparateurs d’artistes', (chosen) {
+      final names = {
+        for (final s in songs(chosen)) ...credits(s.artist, s.title),
+      };
+      editSeparators(context, app, names.toList());
+    }),
   ];
 }
 
@@ -268,6 +285,20 @@ class SongMenu extends StatelessWidget {
         PopupMenuItem(
           value: () => addToPlaylist(page, app, [song]),
           child: const Text('Ajouter à une playlist'),
+        ),
+        PopupMenuItem(
+          value: () => Navigator.push(
+            page,
+            MaterialPageRoute<void>(
+              builder: (_) => SongNotesPage(
+                app,
+                path: song.path,
+                title: song.title,
+                artist: song.artist,
+              ),
+            ),
+          ),
+          child: const Text('Tags, commentaires, marqueurs'),
         ),
         if (onRemove != null)
           PopupMenuItem(

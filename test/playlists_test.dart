@@ -99,6 +99,14 @@ void main() {
     await database.into(database.songs).insert(songs.first);
     // Back to what step 1 had.
     for (final statement in [
+      for (final table in [
+        'song_tags',
+        'tags',
+        'comments',
+        'markers',
+        'listens',
+      ])
+        'DROP TABLE $table',
       'DROP TABLE entries',
       'DROP TABLE playlists',
       'ALTER TABLE songs DROP COLUMN year',

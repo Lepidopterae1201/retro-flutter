@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/covers.dart';
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../tags/logic.dart';
 import 'order.dart';
 
 MediaItem itemOf(Song song) => MediaItem(
@@ -34,10 +35,14 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     );
     player.playingStream.listen((playing) {
       _publish();
+      counter.playing(playing);
       _keeper?.cancel();
       if (playing) {
         // Kept often: the application can be closed without warning.
-        _keeper = Timer.periodic(const Duration(seconds: 5), (_) => save());
+        _keeper = Timer.periodic(const Duration(seconds: 5), (_) {
+          counter.check();
+          save();
+        });
       } else {
         save();
       }
@@ -46,13 +51,28 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     player.durationStream.listen((duration) {
       final item = mediaItem.value;
       if (item != null && duration != null && item.duration != duration) {
+        if (item.duration == null) counter.lasts(duration);
         mediaItem.add(item.copyWith(duration: duration));
       }
     });
     player.loopModeStream.listen((_) => _publish());
+    // A song repeating is listened to again.
+    player.positionDiscontinuityStream.listen((d) {
+      if (d.reason == PositionDiscontinuityReason.autoAdvance &&
+          player.loopMode == LoopMode.one) {
+        _count(mediaItem.value);
+      }
+    });
   }
 
   final player = AudioPlayer();
+
+  /// Told each time a song has been heard long enough.
+  void Function(MediaItem)? onListen;
+  late final counter = ListenCounter<MediaItem>((i) => onListen?.call(i));
+
+  void _count(MediaItem? item) =>
+      counter.begin(item, item?.duration ?? Duration.zero);
   static const _saved = 'queue';
 
   bool shuffle = false;
@@ -72,6 +92,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final current = state.currentSource?.tag as MediaItem?;
     if (current != null && current.id != mediaItem.value?.id) {
       mediaItem.add(current);
+      _count(current);
       _addCover(current);
       save();
     }
@@ -122,6 +143,8 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
         initialIndex: shuffle ? 0 : index,
       ),
     );
+    // Chosen again: it counts again.
+    _count(mediaItem.value);
     await player.play();
   }
 

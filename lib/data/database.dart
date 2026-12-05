@@ -45,13 +45,66 @@ class Entries extends Table {
   Set<Column> get primaryKey => {playlist, path};
 }
 
-@DriftDatabase(tables: [Songs, Playlists, Entries])
+class Tags extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+
+  /// Name without capitals or accents, to avoid duplicates.
+  TextColumn get lookup => text().unique()();
+}
+
+class SongTags extends Table {
+  IntColumn get tag =>
+      integer().references(Tags, #id, onDelete: KeyAction.cascade)();
+  TextColumn get path => text()();
+
+  @override
+  Set<Column> get primaryKey => {tag, path};
+}
+
+class Comments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get path => text()();
+  TextColumn get body => text()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+}
+
+class Markers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get path => text()();
+  IntColumn get position => integer()();
+  TextColumn get label => text()();
+}
+
+/// One row each time a song was heard long enough.
+class Listens extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get path => text()();
+  TextColumn get title => text()();
+  TextColumn get artist => text()();
+  IntColumn get durationMs => integer()();
+  IntColumn get playedAt => integer()();
+}
+
+@DriftDatabase(
+  tables: [
+    Songs,
+    Playlists,
+    Entries,
+    Tags,
+    SongTags,
+    Comments,
+    Markers,
+    Listens,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'retro_phalene'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +115,17 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(entries);
         // Every file is read again, to learn its year.
         await customStatement('UPDATE songs SET modified = -1');
+      }
+      if (from < 3) {
+        for (final TableInfo table in [
+          tags,
+          songTags,
+          comments,
+          markers,
+          listens,
+        ]) {
+          await m.createTable(table);
+        }
       }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

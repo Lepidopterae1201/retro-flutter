@@ -6,12 +6,42 @@ import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../tags/backup.dart';
 import 'common.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
 import 'playlists.dart';
 import 'selection.dart';
 import 'theme.dart';
+
+/// Brings tags, comments, markers, listens and playlists from the Android app.
+Future<void> importAndroidBackup(BuildContext context, App app) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String text) => messenger.showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 12)),
+  );
+  try {
+    final picked = await FilePicker.pickFiles();
+    if (picked.isEmpty) return;
+    // Files are matched against the library: it must be up to date.
+    await app.library.rescan();
+    final result = await importBackup(
+      await picked.first.readAsBytes(),
+      songs: await app.library.watchSongs().first,
+      annotations: app.annotations,
+      playlists: app.playlists,
+      artists: app.artists,
+    );
+    say(
+      'Ajouté : ${result.tags} tag(s), ${result.comments} commentaire(s), '
+      '${result.markers} marqueur(s), ${result.listens} écoute(s), '
+      '${result.playlists} playlist(s). '
+      'Fichiers introuvables : ${result.missing.length}.',
+    );
+  } catch (e) {
+    say('Sauvegarde illisible : $e');
+  }
+}
 
 /// Copies chosen files into the application and reads them.
 Future<void> importFiles(BuildContext context, App app) async {
@@ -78,15 +108,14 @@ class GroupsPage extends StatelessWidget {
   );
 
   List<Action<String>> _actions(BuildContext context) {
-    // A group is known by its first song: no song is in two groups.
     List<Group> of(List<String> chosen) {
-      final byKey = {for (final g in groups) g.songs.first.path: g};
+      final byKey = {for (final g in groups) g.key: g};
       return [for (final key in chosen) ?byKey[key]];
     }
 
     void folders(List<String> chosen, void Function(String) to) {
       for (final path in chosen) {
-        to(p.dirname(path));
+        to(path);
       }
     }
 
@@ -94,7 +123,8 @@ class GroupsPage extends StatelessWidget {
       ...songActions<String>(
         context,
         app,
-        (chosen) => [for (final g in of(chosen)) ...g.songs],
+        // Once each, even when shared by two artists.
+        (chosen) => {for (final g in of(chosen)) ...g.songs}.toList(),
       ),
       if (icon == Icons.folder) ...[
         Action(
@@ -114,7 +144,7 @@ class GroupsPage extends StatelessWidget {
     if (groups.isEmpty) {
       return const Center(child: Text('Rien à afficher.'));
     }
-    final keys = [for (final g in groups) g.songs.first.path];
+    final keys = [for (final g in groups) g.key];
     return Selectable<String>(
       items: keys,
       actions: _actions(context),
@@ -265,6 +295,15 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final field = TextEditingController();
 
+  /// Songs whose tags or comments match.
+  Set<String> annotated = {};
+
+  Future<void> _changed(String query) async {
+    setState(() => annotated = {});
+    final found = await widget.app.annotations.matching(query);
+    if (mounted && field.text == query) setState(() => annotated = found);
+  }
+
   @override
   void dispose() {
     field.dispose();
@@ -288,7 +327,10 @@ class _SearchPageState extends State<SearchPage> {
               icon: const Icon(Icons.close),
               onPressed: () => setState(() => history.remove(query)),
             ),
-            onTap: () => setState(() => field.text = query),
+            onTap: () {
+              field.text = query;
+              _changed(query);
+            },
           ),
         if (past.isNotEmpty)
           TextButton(
@@ -301,14 +343,14 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final found = search(widget.songs, field.text);
+    final found = search(widget.songs, field.text, annotated);
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SearchBar(
             controller: field,
-            hintText: 'Titre, artiste, album',
+            hintText: 'Titre, artiste, tag, commentaire',
             leading: const Icon(Icons.search),
             trailing: [
               if (field.text.isNotEmpty)
@@ -318,7 +360,7 @@ class _SearchPageState extends State<SearchPage> {
                   icon: const Icon(Icons.close),
                 ),
             ],
-            onChanged: (_) => setState(() {}),
+            onChanged: _changed,
             onSubmitted: (_) => _remember(),
           ),
         ),
@@ -343,7 +385,12 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([app.navigation, app.theme, app.theme.mode]),
+      listenable: Listenable.merge([
+        app.navigation,
+        app.theme,
+        app.theme.mode,
+        app.artists,
+      ]),
       builder: (context, _) => ListView(
         children: [
           ListTile(
@@ -355,6 +402,28 @@ class SettingsPage extends StatelessWidget {
             leading: const Icon(Icons.refresh),
             title: const Text('Actualiser la bibliothèque'),
             onTap: app.library.rescan,
+          ),
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: const Text('Importer une sauvegarde'),
+            subtitle: const Text('Fichier .rmbak de la version Android'),
+            onTap: () => importAndroidBackup(context, app),
+          ),
+          ListTile(
+            leading: const Icon(Icons.group),
+            title: const Text('Séparateurs d’artistes'),
+            subtitle: Text(
+              app.artists.separators.isEmpty ? 'Aucun' : app.artists.separators,
+            ),
+            onTap: () async {
+              final typed = await askName(
+                context,
+                'Séparateurs d’artistes',
+                app.artists.separators,
+                'Séparés par des espaces',
+              );
+              if (typed != null) app.artists.general(typed);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.visibility_off),

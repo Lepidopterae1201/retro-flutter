@@ -1,0 +1,215 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:retro_phalene/data/database.dart';
+import 'package:retro_phalene/data/playlists.dart';
+import 'package:retro_phalene/tags/annotations.dart';
+import 'package:retro_phalene/tags/backup.dart';
+import 'package:retro_phalene/tags/logic.dart';
+import 'package:retro_phalene/tags/settings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FakeWatch extends Fake implements Stopwatch {
+  @override
+  Duration elapsed = Duration.zero;
+  @override
+  void start() {}
+  @override
+  void stop() {}
+  @override
+  void reset() => elapsed = Duration.zero;
+}
+
+Song song(String path) => Song(
+  id: path.hashCode,
+  path: path,
+  title: path,
+  artist: '',
+  album: '',
+  albumArtist: '',
+  genre: '',
+  track: 0,
+  disc: 0,
+  durationMs: 1000,
+  year: 0,
+  size: 0,
+  modified: 0,
+  added: DateTime(2026),
+);
+
+void main() {
+  test('artists: default separator, overrides and feat', () {
+    expect(artistsOf('Bigflo & Oli', 'Song'), ['Bigflo', 'Oli']);
+    expect(artistsOf('R3HAB, Inna & Sash!', 'Song'), ['R3HAB, Inna', 'Sash!']);
+    const overrides = {'R3HAB, Inna & Sash!': '& ,', 'Simon & Garfunkel': ''};
+    expect(artistsOf('R3HAB, Inna & Sash!', 'S', '&', overrides), [
+      'R3HAB',
+      'Inna',
+      'Sash!',
+    ]);
+    expect(artistsOf('Simon & Garfunkel', 'S', '&', overrides), [
+      'Simon & Garfunkel',
+    ]);
+    expect(artistsOf('Jonathan Young', 'Theme (feat. Caleb Hyles)'), [
+      'Jonathan Young',
+      'Caleb Hyles',
+    ]);
+    expect(artistsOf('A', 'Blue [feat. Travis Carte & Toxic]'), [
+      'A',
+      'Travis Carte',
+      'Toxic',
+    ]);
+    expect(artistsOf('A', 'Song ft. B - Remix'), ['A', 'B']);
+    expect(artistsOf('A', 'A feat of strength'), ['A']);
+    expect(artistsOf('A feat. B', 'Song (feat. B)'), ['A', 'B']);
+    expect(artistsOf('A (ft. B)', 'Song'), ['A', 'B']);
+    expect(split('Alex x Max', 'x'), ['Alex', 'Max']);
+  });
+
+  test('marker times', () {
+    expect(formatMarker(3723000), '01:02:03');
+    expect(parseMarker('01:02:03'), 3723000);
+    expect(parseMarker('1:30'), 90000);
+    for (final bad in ['1:75', 'abc', '-5', '1:2:3:4']) {
+      expect(parseMarker(bad), isNull);
+    }
+  });
+
+  test('a listen counts once, after half or four minutes', () {
+    bool counts(int played, int total) => isSignificant(
+      Duration(milliseconds: played),
+      Duration(milliseconds: total),
+    );
+    expect(counts(49999, 100000), isFalse);
+    expect(counts(50000, 100000), isTrue);
+    expect(counts(240000, 3600000), isTrue);
+    expect(counts(0, 0), isFalse);
+
+    final heard = <String>[];
+    final watch = FakeWatch();
+    final counter = ListenCounter<String>(heard.add, watch);
+    counter.begin('a', const Duration(seconds: 10));
+    watch.elapsed = const Duration(seconds: 6);
+    counter.check();
+    counter.playing(false);
+    counter.begin('b', const Duration(seconds: 10));
+    counter.begin('c', Duration.zero);
+    expect(heard, ['a']);
+  });
+
+  test('rankings and a timeline with its empty days', () {
+    expect(top(['a', 'b', 'b']), [('b', 2), ('a', 1)]);
+    final days = timeline(
+      [DateTime(2026, 3, 4, 15)],
+      DateTime(2026, 3, 1, 12),
+      DateTime(2026, 3, 4, 20),
+      byMonth: false,
+    );
+    expect(days.map((d) => d.$2), [0, 0, 0, 1]);
+  });
+
+  group('with a database', () {
+    late AppDatabase database;
+    late Annotations annotations;
+    setUp(() {
+      database = AppDatabase(NativeDatabase.memory());
+      annotations = Annotations(database, '/home');
+    });
+    tearDown(() => database.close());
+
+    test('tags ignore accents and are found with comments', () async {
+      await annotations.addTag('Été', ['/m/a']);
+      await annotations.addTag('ete', ['/m/a', '/home/b']);
+      await annotations.addComment(['/m/c'], 'Très calme');
+      expect((await annotations.watchTags().first).single.name, 'Été');
+      expect(await annotations.matching('ETE'), {'/m/a', '/home/b'});
+      expect(await annotations.matching('calme'), {'/m/c'});
+      await annotations.moved('/m/a', '/m/z');
+      expect(await annotations.matching('ete'), {'/m/z', '/home/b'});
+    });
+
+    test('a backup of the Android version is merged once', () async {
+      SharedPreferences.setMockInitialValues({});
+      final artists = ArtistSettings(await SharedPreferences.getInstance());
+      final json = jsonEncode({
+        'tags': [
+          {'id': 7, 'name': 'Calme', 'key': 'calme'},
+        ],
+        'songTags': [
+          {'tagId': 7, 'songId': 1, 'path': '/old/Album/a.mp3', 'duration': 1},
+        ],
+        'comments': [
+          {
+            'id': 1,
+            'songId': 1,
+            'path': '/gone.mp3',
+            'duration': 1,
+            'text': 'x',
+            'createdAt': 5,
+            'updatedAt': 6,
+          },
+        ],
+        'markers': [
+          {
+            'id': 1,
+            'songId': 1,
+            'path': '/old/Album/a.mp3',
+            'duration': 1,
+            'position': 3000,
+            'label': 'Refrain',
+          },
+        ],
+        'listens': [
+          {
+            'id': 1,
+            'songId': 1,
+            'path': '/old/Album/a.mp3',
+            'duration': 1000,
+            'title': 'a',
+            'artist': 'b',
+            'playedAt': 9,
+          },
+        ],
+      });
+      final archive = Archive();
+      void add(String name, String text) {
+        final bytes = utf8.encode(text);
+        archive.addFile(ArchiveFile(name, bytes.length, bytes));
+      }
+
+      add('annotations.json', json);
+      add('Playlists/Soir.m3u', '#EXTM3U\n/old/Album/a.mp3\n');
+      add(
+        'prefs/x.perso_preferences.xml',
+        '<map><string name="artist_separator_overrides">'
+            '{&quot;A \\u0026 B&quot;:&quot;&quot;}</string></map>',
+      );
+      final bytes = ZipEncoder().encode(archive);
+      Future<Imported> run() => importBackup(
+        bytes,
+        songs: [song('/new/Album/a.mp3')],
+        annotations: annotations,
+        playlists: PlaylistStore(database, '/home'),
+        artists: artists,
+      );
+
+      final first = await run();
+      expect(
+        (first.tags, first.comments, first.markers, first.listens),
+        (1, 1, 1, 1),
+      );
+      expect(first.missing, {'/gone.mp3'});
+      final again = await run();
+      expect(
+        (again.tags, again.comments, again.markers, again.listens),
+        (0, 0, 0, 0),
+      );
+      expect(await annotations.matching('calme'), {'/new/Album/a.mp3'});
+      expect(await database.select(database.playlists).get(), hasLength(1));
+      expect(await database.select(database.entries).get(), hasLength(1));
+      expect(artists.overrides, {'A & B': ''});
+    });
+  });
+}

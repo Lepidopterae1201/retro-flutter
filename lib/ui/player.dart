@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../tags/ui.dart';
 import 'common.dart';
 
 /// The song being played, above the bottom bar.
@@ -115,6 +116,25 @@ class _PlayerPageState extends State<PlayerPage> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          IconButton(
+            tooltip: 'Tags, commentaires, marqueurs',
+            icon: const Icon(Icons.label),
+            onPressed: () {
+              final item = handler.mediaItem.value;
+              if (item == null) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => SongNotesPage(
+                    widget.app,
+                    path: item.id,
+                    title: item.title,
+                    artist: item.artist ?? '',
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'File d’attente',
             icon: const Icon(Icons.queue_music),

@@ -46,6 +46,9 @@ dependencies:
   rxdart: ^0.28.0
   drift: ^2.34.4
   drift_flutter: ^0.3.1
+  archive: ^4.7.1
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

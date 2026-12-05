@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+
+import '../data/database.dart';
+import '../ui/common.dart';
+import 'logic.dart';
+import 'ui.dart';
+
+enum _Period {
+  week('Semaine', 7),
+  month('Mois', 30),
+  year('Année', 365),
+  all('Tout', 0);
+
+  const _Period(this.label, this.days);
+
+  final String label;
+  final int days;
+}
+
+const _months = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
+
+/// What was listened to, over a period.
+class StatisticsPage extends StatefulWidget {
+  const StatisticsPage(this.app, this.songs, {super.key});
+
+  final App app;
+  final List<Song> songs;
+
+  @override
+  State<StatisticsPage> createState() => _StatisticsPageState();
+}
+
+class _StatisticsPageState extends State<StatisticsPage> {
+  late final listens = widget.app.annotations.watchListens();
+  _Period period = _Period.month;
+  DateTimeRange? range;
+
+  Future<void> _pick() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      initialDateRange: range,
+    );
+    if (picked != null) setState(() => range = picked);
+  }
+
+  List<Widget> _ranking(String title, List<(String, int)> rows) => [
+    ListTile(
+      title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+    for (final (i, (name, n)) in rows.indexed)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${i + 1}. $name',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text('$n'),
+              ],
+            ),
+            LinearProgressIndicator(value: n / rows.first.$2),
+          ],
+        ),
+      ),
+  ];
+
+  Widget _timeline(List<(DateTime, int)> slots, bool byMonth) {
+    final most = slots.fold(1, (m, s) => s.$2 > m ? s.$2 : m);
+    final color = Theme.of(context).colorScheme.primary;
+    final small = Theme.of(context).textTheme.labelSmall;
+    return SizedBox(
+      height: 180,
+      // Starts at the most recent.
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        itemCount: slots.length,
+        itemBuilder: (context, i) {
+          final (day, n) = slots[slots.length - 1 - i];
+          return SizedBox(
+            width: 44,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (n > 0) Text('$n', style: small),
+                Container(width: 20, height: 120 * n / most, color: color),
+                Text(
+                  byMonth ? _months[day.month - 1] : '${day.day}/${day.month}',
+                  style: small,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _content(List<Listen> all) {
+    final now = DateTime.now();
+    DateTime at(Listen l) => DateTime.fromMillisecondsSinceEpoch(l.playedAt);
+    final since = period == _Period.all
+        ? null
+        : now.subtract(Duration(days: period.days));
+    final picked = range;
+    // The day after the last one picked, at midnight.
+    final end = picked == null
+        ? null
+        : DateTime(picked.end.year, picked.end.month, picked.end.day + 1);
+    final shown = all.where((l) {
+      final t = at(l);
+      if (picked != null) {
+        return !t.isBefore(picked.start) && t.isBefore(end!);
+      }
+      return since == null || !t.isBefore(since);
+    }).toList();
+
+    final chips = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (final p in _Period.values)
+            ChoiceChip(
+              label: Text(p.label),
+              selected: picked == null && p == period,
+              onSelected: (_) => setState(() {
+                period = p;
+                range = null;
+              }),
+            ),
+          ChoiceChip(
+            label: const Text('Dates…'),
+            selected: picked != null,
+            onSelected: (_) => _pick(),
+          ),
+        ],
+      ),
+    );
+    if (shown.isEmpty) {
+      return ListView(
+        children: [
+          chips,
+          const Center(child: Text('Aucune écoute sur cette période.')),
+        ],
+      );
+    }
+
+    // Newest first, so the oldest is last.
+    var from = picked?.start ?? since ?? at(shown.last);
+    final to = end == null || end.isAfter(now)
+        ? now
+        : end.subtract(const Duration(seconds: 1));
+    if (from.isAfter(to)) from = to;
+    final byMonth = to.difference(from).inDays > 62;
+    final split = widget.app.artists.splitter();
+    final genres = {for (final s in widget.songs) s.path: s.genre};
+    // An estimate: each counted listen is taken as the whole song.
+    final heard = Duration(
+      milliseconds: shown.fold(0, (sum, l) => sum + l.durationMs),
+    );
+
+    return ListView(
+      children: [
+        chips,
+        ListTile(
+          title: Text('${shown.length} écoute(s)'),
+          subtitle: Text('Environ ${time(heard)}'),
+        ),
+        _timeline(timeline(shown.map(at), from, to, byMonth: byMonth), byMonth),
+        ..._ranking(
+          'Titres',
+          top(shown.map((l) => '${l.title} · ${l.artist}')),
+        ),
+        ..._ranking(
+          'Artistes',
+          top(shown.expand((l) => split(l.artist, l.title))),
+        ),
+        ..._ranking(
+          'Genres',
+          top(
+            shown.map((l) {
+              final genre = genres[widget.app.annotations.path(l.path)];
+              return genre == null || genre.isEmpty ? 'Genre inconnu' : genre;
+            }),
+          ),
+        ),
+        ListTile(
+          title: Text(
+            'Dernières écoutes',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        for (final l in shown.take(20))
+          ListTile(
+            dense: true,
+            title: Text('${l.title} · ${l.artist}'),
+            subtitle: Text(date(l.playedAt)),
+          ),
+        TextButton(
+          onPressed: () async {
+            if (await confirm(
+              context,
+              'Effacer les statistiques ?',
+              'Toutes les écoutes seront oubliées.',
+            )) {
+              await widget.app.annotations.clearListens();
+            }
+          },
+          child: const Text('Effacer les statistiques'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: listens,
+    builder: (context, found) => found.data == null
+        ? const Center(child: CircularProgressIndicator())
+        : _content(found.data!),
+  );
+}

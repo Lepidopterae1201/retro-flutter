@@ -7,7 +7,10 @@ const unknownArtist = 'Artiste inconnu';
 
 /// A named set of songs: an album, an artist or a folder.
 class Group {
-  Group(this.title, this.subtitle, this.songs);
+  Group(this.key, this.title, this.subtitle, this.songs);
+
+  /// Tells groups apart: a song of several artists is in several groups.
+  final String key;
 
   final String title, subtitle;
   final List<Song> songs;
@@ -40,6 +43,7 @@ List<Group> albums(Iterable<Song> songs) {
         final first = list.first;
         final artists = list.map(artistOf).toSet();
         return Group(
+          '${first.album}\n${first.albumArtist}'.toLowerCase(),
           first.album.isEmpty ? unknownAlbum : first.album,
           first.albumArtist.isNotEmpty
               ? first.albumArtist
@@ -64,6 +68,7 @@ List<Group> _by(
   return [
     for (final entry in found.entries)
       Group(
+        entry.key,
         title(entry.key, entry.value),
         count(entry.value.length),
         entry.value,
@@ -73,12 +78,29 @@ List<Group> _by(
 
 String count(int songs) => songs > 1 ? '$songs titres' : '$songs titre';
 
-/// One entry for each artist, whatever the capitals.
-List<Group> artists(Iterable<Song> songs) => _by(
-  songs,
-  (s) => artistOf(s).toLowerCase(),
-  (_, list) => artistOf(list.first),
-);
+/// One entry for each artist, whatever the capitals. [split] finds the artists
+/// of a song that has several.
+List<Group> artists(
+  Iterable<Song> songs, [
+  List<String> Function(Song)? split,
+]) {
+  final found = <String, (String, List<Song>)>{};
+  for (final song in songs) {
+    for (final name in split?.call(song) ?? [artistOf(song)]) {
+      final shown = name.isEmpty ? unknownArtist : name;
+      found.putIfAbsent(shown.toLowerCase(), () => (shown, [])).$2.add(song);
+    }
+  }
+  return [
+    for (final entry in found.entries)
+      Group(
+        entry.key,
+        entry.value.$1,
+        count(entry.value.$2.length),
+        entry.value.$2,
+      ),
+  ]..sort(_byName);
+}
 
 List<Group> folders(Iterable<Song> songs) =>
     _by(songs, (s) => p.dirname(s.path), (path, _) => p.basename(path));
@@ -93,12 +115,17 @@ String fold(String text) {
   }).join();
 }
 
-/// Songs where every word of [query] appears in the title, artist or album.
-List<Song> search(Iterable<Song> songs, String query) {
+/// Songs where every word of [query] appears in the title, artist or album,
+/// and those in [annotated], found by their tags or comments.
+List<Song> search(
+  Iterable<Song> songs,
+  String query, [
+  Set<String> annotated = const {},
+]) {
   final words = fold(query).split(' ').where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return [];
   return songs.where((s) {
     final text = fold('${s.title} ${s.artist} ${s.album}');
-    return words.every(text.contains);
+    return annotated.contains(s.path) || words.every(text.contains);
   }).toList();
 }

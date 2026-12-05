@@ -5,12 +5,20 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../tags/annotations.dart';
 import 'database.dart';
 import 'scanner.dart';
 
 /// The songs of the device, kept up to date in the database.
 class Library {
-  Library(this.database, {required this.roots, required this.importFolder});
+  Library(
+    this.database, {
+    required this.roots,
+    required this.importFolder,
+    this.annotations,
+  });
+
+  final Annotations? annotations;
 
   final AppDatabase database;
 
@@ -36,9 +44,29 @@ class Library {
       };
       final folders = roots;
       final result = await Isolate.run(() => scan(folders, known));
+      await _follow(rows, result);
       await _store(result);
     } finally {
       scanning.value = false;
+    }
+  }
+
+  /// A file that left one place and appeared in another, unchanged, takes its
+  /// playlists and annotations with it.
+  Future<void> _follow(List<Song> rows, ScanResult result) async {
+    final annotations = this.annotations;
+    if (annotations == null || result.gone.isEmpty) return;
+    final before = {for (final s in rows) s.path: s};
+    for (final gone in result.gone) {
+      final old = before[gone]!;
+      final same = result.changed.where(
+        (f) =>
+            !before.containsKey(f.path) &&
+            f.size == old.size &&
+            f.modified == old.modified,
+      );
+      // Two candidates: better not guess.
+      if (same.length == 1) await annotations.moved(gone, same.single.path);
     }
   }
 

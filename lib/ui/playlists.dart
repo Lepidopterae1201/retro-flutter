@@ -10,6 +10,7 @@ import '../data/grouping.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
 import '../player/handler.dart';
+import '../tags/ui.dart';
 import 'common.dart';
 import 'player.dart';
 import 'selection.dart';
@@ -21,6 +22,8 @@ Future<String?> askName(
   BuildContext context,
   String title, [
   String initial = '',
+  String label = 'Nom',
+  bool multiline = false,
 ]) async {
   var name = initial;
   final done = await showDialog<bool>(
@@ -31,7 +34,9 @@ Future<String?> askName(
         initialValue: initial,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Nom'),
+        decoration: InputDecoration(labelText: label),
+        maxLines: multiline ? null : 1,
+        keyboardType: multiline ? TextInputType.multiline : null,
         onChanged: (text) => name = text,
         onFieldSubmitted: (_) => Navigator.pop(context, true),
       ),
@@ -206,6 +211,16 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             leading: const Icon(Icons.add),
             title: const Text('Nouvelle playlist'),
             onTap: _create,
+          ),
+          ListTile(
+            leading: const Icon(Icons.label),
+            title: const Text('Mes tags'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => TagsPage(widget.app, widget.songs),
+              ),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.file_open),

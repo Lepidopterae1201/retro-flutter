@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../tags/statistics.dart';
 import 'common.dart';
 import 'navigation.dart';
 import 'pages.dart';
@@ -52,7 +53,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         icon: Icons.album,
         grid: true,
       ),
-      Destination.artists => GroupsPage(app, artists(all), icon: Icons.person),
+      Destination.artists => GroupsPage(
+        app,
+        artists(all, app.artists.of),
+        icon: Icons.person,
+      ),
+      Destination.statistics => StatisticsPage(app, every),
       Destination.folders => GroupsPage(app, folders(all), icon: Icons.folder),
       Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
@@ -63,7 +69,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.app.navigation, widget.app.filters]),
+      listenable: Listenable.merge([
+        widget.app.navigation,
+        widget.app.filters,
+        widget.app.artists,
+      ]),
       builder: (context, _) {
         final visible = widget.app.navigation.visible;
         final current = visible.contains(selected) ? selected! : visible.first;

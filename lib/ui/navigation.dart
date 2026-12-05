@@ -9,6 +9,7 @@ enum Destination {
   folders('Dossiers', Icons.folder),
   playlists('Playlists', Icons.queue_music),
   search('Recherche', Icons.search),
+  statistics('Statistiques', Icons.bar_chart),
   settings('Réglages', Icons.settings);
 
   const Destination(this.label, this.icon);

@@ -217,6 +217,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     List<MediaItem> items, {
     int index = 0,
     bool shuffle = false,
+    bool play = true,
   }) async {
     if (items.isEmpty) return;
     _remember();
@@ -234,7 +235,16 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     await applySpeed();
     // Chosen again: it counts again.
     _count(mediaItem.value);
-    await player.play();
+    // Playing only completes when the music stops: not awaited otherwise.
+    if (play) await player.play();
+  }
+
+  Future<void> clear() async {
+    await player.stop();
+    await player.clearAudioSources();
+    queue.add([]);
+    mediaItem.add(null);
+    await (await SharedPreferences.getInstance()).remove(_saved);
   }
 
   Future<void> toggleShuffle() async {

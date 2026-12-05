@@ -12,6 +12,7 @@ enum Destination {
   statistics('Statistiques', Icons.bar_chart),
   radio('Radio', Icons.radio),
   spoken('Livres audio', Icons.headphones),
+  jam('Jam', Icons.group),
   settings('Réglages', Icons.settings);
 
   const Destination(this.label, this.icon);

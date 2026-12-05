@@ -15,6 +15,7 @@ import 'data/filters.dart';
 import 'data/library.dart';
 import 'data/playlists.dart';
 import 'data/search_history.dart';
+import 'jam/host.dart';
 import 'lyrics/store.dart';
 import 'player/handler.dart';
 import 'radio/stations.dart';
@@ -43,12 +44,16 @@ Future<void> main() async {
   // iOS only shows the application its own folder; Android shares the device's.
   final database = AppDatabase();
   final annotations = Annotations(database, documents.path);
-  handler.onListen = (item) => annotations.addListen(
-    item.id,
-    title: item.title,
-    artist: item.artist ?? '',
-    durationMs: item.duration?.inMilliseconds ?? 0,
-  );
+  handler.onListen = (item) {
+    // Songs of Jam guests are gone afterwards: they are not counted.
+    if (isGuestSong(item.id)) return;
+    annotations.addListen(
+      item.id,
+      title: item.title,
+      artist: item.artist ?? '',
+      durationMs: item.duration?.inMilliseconds ?? 0,
+    );
+  };
   final library = Library(
     database,
     annotations: annotations,

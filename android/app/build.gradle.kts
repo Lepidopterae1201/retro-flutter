@@ -39,6 +39,11 @@ android {
     }
 }
 
+dependencies {
+    // Google Cast, as in the Play Store version of Retro Music.
+    implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
+}
+
 flutter {
     source = "../.."
 }

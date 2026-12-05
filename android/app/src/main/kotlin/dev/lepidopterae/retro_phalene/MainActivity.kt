@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +17,30 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val casting = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/cast")
+        val cast = CastBridge(applicationContext, casting)
+        casting.setMethodCallHandler(cast::handle)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/jam")
+            .setMethodCallHandler { call, result ->
+                val service = Intent(applicationContext, JamService::class.java)
+                    .putExtra("title", call.arguments as? String)
+                when (call.method) {
+                    "start" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        applicationContext.startForegroundService(service)
+                    } else {
+                        applicationContext.startService(service)
+                    }
+                    "stop" -> applicationContext.stopService(service)
+                    "background" -> moveTaskToBack(true)
+                    "screen" -> if (call.arguments == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    else -> return@setMethodCallHandler result.notImplemented()
+                }
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/files")
             .setMethodCallHandler { call, result ->
                 if (call.method != "allowWrite") return@setMethodCallHandler result.notImplemented()

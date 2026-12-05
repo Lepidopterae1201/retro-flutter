@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../cast/keep.dart';
+import '../jam/ui.dart';
 import '../radio/ui.dart';
 import '../spoken/ui.dart';
 import '../tags/statistics.dart';
@@ -70,6 +74,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
       Destination.radio => RadioPage(app),
+      Destination.jam => JamPage(app, every),
       Destination.spoken => SpokenPage(app, [
         for (final s in kept)
           if (app.spoken.isSpoken(s.path)) s,
@@ -78,8 +83,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     };
   }
 
+  /// During a Jam, Back must not close the application.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.app.jam, widget.app.cast]),
+    child: _content(),
+    builder: (context, child) => PopScope(
+      canPop:
+          !Platform.isAndroid ||
+          (widget.app.jam.session == null && widget.app.cast.device == null),
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) Awake.background();
+      },
+      child: child!,
+    ),
+  );
+
+  Widget _content() {
     return ListenableBuilder(
       listenable: Listenable.merge([
         widget.app.navigation,
@@ -104,18 +124,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               ),
             ),
           ),
-          body: StreamBuilder<List<Song>>(
-            stream: songs,
-            builder: (context, all) => all.hasData
-                ? KeyedSubtree(
-                    key: ValueKey(current),
-                    child: page(
-                      current,
-                      widget.app.filters.apply(all.data!),
-                      all.data!,
-                    ),
-                  )
-                : const Center(child: CircularProgressIndicator()),
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: StreamBuilder<List<Song>>(
+              stream: songs,
+              builder: (context, all) => all.hasData
+                  ? KeyedSubtree(
+                      key: ValueKey(current),
+                      child: page(
+                        current,
+                        widget.app.filters.apply(all.data!),
+                        all.data!,
+                      ),
+                    )
+                  : const Center(child: CircularProgressIndicator()),
+            ),
           ),
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,

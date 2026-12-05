@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../lyrics/ui.dart';
+import '../cast/ui.dart';
 import '../spoken/chapters.dart';
 import '../tags/ui.dart';
 import 'common.dart';
@@ -120,7 +121,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _live() {
     final handler = widget.app.handler;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(actions: [CastButton(widget.app)]),
       body: SafeArea(
         child: StreamBuilder<MediaItem?>(
           stream: handler.mediaItem,
@@ -165,6 +166,7 @@ class _PlayerPageState extends State<PlayerPage> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          CastButton(widget.app),
           StreamBuilder<MediaItem?>(
             stream: handler.mediaItem,
             builder: (context, current) =>

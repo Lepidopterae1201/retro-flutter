@@ -9,8 +9,10 @@ import '../data/grouping.dart';
 import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
+import '../cast/cast.dart';
 import '../cut/ui.dart';
 import '../edit/ui.dart';
+import '../jam/host.dart';
 import '../lyrics/store.dart';
 import '../radio/stations.dart';
 import '../spoken/spoken.dart';
@@ -59,6 +61,9 @@ class App {
   final String documents;
   final Favourites favourites;
   final Spoken spoken;
+
+  late final jam = JamHost(this);
+  late final cast = Cast(handler);
 }
 
 String time(Duration d) {

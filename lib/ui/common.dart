@@ -9,6 +9,8 @@ import '../data/grouping.dart';
 import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
+import '../edit/ui.dart';
+import '../lyrics/store.dart';
 import '../player/handler.dart';
 import '../tags/annotations.dart';
 import '../tags/logic.dart';
@@ -32,6 +34,8 @@ class App {
     this.annotations,
     this.artists,
     this.images,
+    this.lyrics,
+    this.documents,
   );
 
   final Library library;
@@ -44,6 +48,10 @@ class App {
   final Annotations annotations;
   final ArtistSettings artists;
   final ArtistImages images;
+  final LyricsStore lyrics;
+
+  /// The folder of the application.
+  final String documents;
 }
 
 String time(Duration d) {
@@ -108,6 +116,7 @@ List<Action<K>> songActions<K>(
     Action('Lire', (chosen) => app.handler.playAll(items(chosen))),
     Action('Lire ensuite', (chosen) => app.handler.playNextAll(items(chosen))),
     Action('Ajouter à la file', (chosen) => app.handler.addAll(items(chosen))),
+    Action('Modifier les fichiers', (c) => editTags(context, app, songs(c))),
     Action('Ajouter un tag', (c) => tagSongs(context, app, songs(c))),
     Action('Retirer un tag', (c) => untagSongs(context, app, songs(c))),
     Action('Commenter', (c) => commentSongs(context, app, songs(c))),
@@ -302,6 +311,10 @@ class SongMenu extends StatelessWidget {
             ),
           ),
           child: const Text('Tags, commentaires, marqueurs'),
+        ),
+        PopupMenuItem(
+          value: () => editTags(page, app, [song]),
+          child: const Text('Modifier le fichier'),
         ),
         if (onRemove != null)
           PopupMenuItem(

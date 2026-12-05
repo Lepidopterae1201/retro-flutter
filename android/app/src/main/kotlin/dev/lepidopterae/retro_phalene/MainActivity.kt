@@ -1,5 +1,62 @@
 package dev.lepidopterae.retro_phalene
 
-import io.flutter.embedding.android.FlutterActivity
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+private const val ALLOW_WRITE = 4207
+
+class MainActivity : AudioServiceActivity() {
+    private var waiting: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/files")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "allowWrite") return@setMethodCallHandler result.notImplemented()
+                try {
+                    allowWrite(call.arguments<List<String>>()!!, result)
+                } catch (e: Exception) {
+                    waiting = null
+                    result.error("write", e.message, null)
+                }
+            }
+    }
+
+    /** Asks the system for the right to change these files of the shared folders. */
+    private fun allowWrite(paths: List<String>, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return result.error("write", "Android 11 ou plus récent est nécessaire", null)
+        }
+        if (waiting != null) return result.success(false)
+        val uris = paths.map { uriOf(it) ?: return result.error("write", "Fichier inconnu d'Android : $it", null) }
+        waiting = result
+        val request = MediaStore.createWriteRequest(contentResolver, uris)
+        startIntentSenderForResult(request.intentSender, ALLOW_WRITE, null, 0, 0, 0)
+    }
+
+    private fun uriOf(path: String): Uri? {
+        val audio = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        return contentResolver.query(
+            audio,
+            arrayOf(MediaStore.Audio.Media._ID),
+            MediaStore.Audio.Media.DATA + "=?",
+            arrayOf(path),
+            null,
+        )?.use { if (it.moveToFirst()) Uri.withAppendedPath(audio, it.getLong(0).toString()) else null }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == ALLOW_WRITE) {
+            waiting?.success(resultCode == Activity.RESULT_OK)
+            waiting = null
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+}

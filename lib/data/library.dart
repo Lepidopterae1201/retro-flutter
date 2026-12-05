@@ -34,21 +34,37 @@ class Library {
     database.songs,
   )..orderBy([(s) => OrderingTerm(expression: s.title.lower())])).watch();
 
-  Future<void> rescan() async {
-    if (scanning.value) return;
+  Future<void>? _running;
+  bool _again = false;
+
+  /// Asked during a scan, another one follows it: what changed meanwhile may
+  /// have been missed. Completes once the library is up to date.
+  Future<void> rescan() {
+    _again = true;
+    return _running ??= _rescan().whenComplete(() => _running = null);
+  }
+
+  Future<void> _rescan() async {
     scanning.value = true;
     try {
-      final rows = await database.select(database.songs).get();
-      final known = {
-        for (final s in rows) s.path: (size: s.size, modified: s.modified),
-      };
-      final folders = roots;
-      final result = await Isolate.run(() => scan(folders, known));
-      await _follow(rows, result);
-      await _store(result);
+      while (_again) {
+        _again = false;
+        await _scan();
+      }
     } finally {
       scanning.value = false;
     }
+  }
+
+  Future<void> _scan() async {
+    final rows = await database.select(database.songs).get();
+    final known = {
+      for (final s in rows) s.path: (size: s.size, modified: s.modified),
+    };
+    final folders = roots;
+    final result = await Isolate.run(() => scan(folders, known));
+    await _follow(rows, result);
+    await _store(result);
   }
 
   /// A file that left one place and appeared in another, unchanged, takes its

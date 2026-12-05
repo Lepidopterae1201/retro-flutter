@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../lyrics/ui.dart';
 import '../tags/ui.dart';
 import 'common.dart';
 
@@ -116,6 +117,20 @@ class _PlayerPageState extends State<PlayerPage> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          IconButton(
+            tooltip: 'Paroles',
+            icon: const Icon(Icons.lyrics),
+            onPressed: () {
+              final item = handler.mediaItem.value;
+              if (item == null) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => LyricsPage(widget.app, item),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Tags, commentaires, marqueurs',
             icon: const Icon(Icons.label),

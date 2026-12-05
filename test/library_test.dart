@@ -69,6 +69,17 @@ void main() {
     expect(found.map((s) => (s.title, s.artist)), [('Démon', 'Moi')]);
   });
 
+  test('a scan asked during a scan is not lost', () async {
+    final first = library.rescan();
+    // Appears after the first one has listed the folders, or before.
+    File('${temp.path}/late.mp3').writeAsBytesSync(mp3('Late'));
+    await library.rescan();
+    await first;
+    final songs = await library.watchSongs().first;
+    expect(songs.map((s) => s.title), contains('Late'));
+    expect(library.scanning.value, isFalse);
+  });
+
   test('a changed file keeps its identifier, a removed one leaves', () async {
     final file = File('${temp.path}/a.mp3')..writeAsBytesSync(mp3('Avant'));
     await library.rescan();

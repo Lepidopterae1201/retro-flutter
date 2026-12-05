@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:retro_phalene/lyrics/store.dart';
 import 'package:retro_phalene/data/artist_images.dart';
 import 'package:retro_phalene/data/database.dart';
 import 'package:retro_phalene/data/playlists.dart';
@@ -201,6 +202,7 @@ void main() {
         playlists: PlaylistStore(database, '/home'),
         artists: artists,
         images: ArtistImages(folder, preferences),
+        lyrics: LyricsStore(Directory('${folder.path}/lyrics')),
       );
 
       final first = await run();

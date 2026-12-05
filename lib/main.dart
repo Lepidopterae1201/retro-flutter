@@ -15,6 +15,7 @@ import 'data/filters.dart';
 import 'data/library.dart';
 import 'data/playlists.dart';
 import 'data/search_history.dart';
+import 'lyrics/store.dart';
 import 'player/handler.dart';
 import 'tags/annotations.dart';
 import 'tags/settings.dart';
@@ -74,6 +75,8 @@ Future<void> main() async {
       Directory(p.join(documents.path, 'artist_images')),
       preferences,
     ),
+    LyricsStore(Directory(p.join(documents.path, 'lyrics'))),
+    documents.path,
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {

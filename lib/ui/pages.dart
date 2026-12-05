@@ -33,12 +33,14 @@ Future<void> importAndroidBackup(BuildContext context, App app) async {
       playlists: app.playlists,
       artists: app.artists,
       images: app.images,
+      lyrics: app.lyrics,
     );
     say(
       'Ajouté : ${result.tags} tag(s), ${result.comments} commentaire(s), '
       '${result.markers} marqueur(s), ${result.listens} écoute(s), '
       '${result.playlists} playlist(s), '
-      '${result.images} image(s) d’artistes. '
+      '${result.images} image(s) d’artistes, '
+      '${result.lyrics} parole(s). '
       'Fichiers introuvables : ${result.missing.length}.',
     );
   } catch (e) {

@@ -18,6 +18,9 @@ class Covers {
     return found;
   }
 
+  /// After the file changed.
+  static void forget(String path) => _cache.remove(path);
+
   static Uint8List? _read(String path) {
     try {
       final pictures = readMetadata(File(path), getImage: true).pictures;

@@ -7,13 +7,14 @@ import '../data/artist_images.dart';
 import '../data/database.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
+import '../lyrics/store.dart';
 import 'annotations.dart';
 import 'settings.dart';
 
 /// What a backup brought in.
 class Imported {
   int tags = 0, comments = 0, markers = 0, listens = 0, playlists = 0;
-  int images = 0;
+  int images = 0, lyrics = 0;
 
   /// Files named by the backup that are not in the library.
   final missing = <String>{};
@@ -49,6 +50,7 @@ Future<Imported> importBackup(
   required PlaylistStore playlists,
   required ArtistSettings artists,
   required ArtistImages images,
+  required LyricsStore lyrics,
 }) async {
   final archive = ZipDecoder().decodeBytes(bytes);
   final result = Imported();
@@ -188,6 +190,12 @@ Future<Imported> importBackup(
     if (name != null && images.chosen(name) == null) {
       await images.set(name, file.content as List<int>);
       result.images++;
+    }
+  }
+  for (final file in archive.files.where((f) => f.isFile)) {
+    if (file.name.startsWith('lyrics/') &&
+        lyrics.restore(file.name, file.content as List<int>)) {
+      result.lyrics++;
     }
   }
   return result;

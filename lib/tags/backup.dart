@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/artist_images.dart';
 import '../data/database.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
@@ -12,6 +13,7 @@ import 'settings.dart';
 /// What a backup brought in.
 class Imported {
   int tags = 0, comments = 0, markers = 0, listens = 0, playlists = 0;
+  int images = 0;
 
   /// Files named by the backup that are not in the library.
   final missing = <String>{};
@@ -46,6 +48,7 @@ Future<Imported> importBackup(
   required Annotations annotations,
   required PlaylistStore playlists,
   required ArtistSettings artists,
+  required ArtistImages images,
 }) async {
   final archive = ZipDecoder().decodeBytes(bytes);
   final result = Imported();
@@ -167,6 +170,24 @@ Future<Imported> importBackup(
             ? {}
             : Map<String, String>.from(jsonDecode(overrides) as Map),
       );
+    }
+  }
+  // After the separators: they decide which artists there are.
+  final split = artists.splitter();
+  final names = <String, String>{
+    for (final s in songs)
+      for (final name in [s.artist, ...split(s.artist, s.title)])
+        if (name.isNotEmpty) androidName(name): name,
+  };
+  for (final file in archive.files.where((f) => f.isFile)) {
+    final wanted = file.name.startsWith('artistImages/')
+        ? androidArtist(file.name)
+        : null;
+    final name = names[wanted];
+    // A picture chosen here is kept.
+    if (name != null && images.chosen(name) == null) {
+      await images.set(name, file.content as List<int>);
+      result.images++;
     }
   }
   return result;

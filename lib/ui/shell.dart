@@ -73,6 +73,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         widget.app.navigation,
         widget.app.filters,
         widget.app.artists,
+        widget.app.images,
       ]),
       builder: (context, _) {
         final visible = widget.app.navigation.visible;

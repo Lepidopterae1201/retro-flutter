@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../data/artist_images.dart';
 import '../tags/backup.dart';
 import 'common.dart';
 import 'filters_page.dart';
@@ -31,11 +32,13 @@ Future<void> importAndroidBackup(BuildContext context, App app) async {
       annotations: app.annotations,
       playlists: app.playlists,
       artists: app.artists,
+      images: app.images,
     );
     say(
       'Ajouté : ${result.tags} tag(s), ${result.comments} commentaire(s), '
       '${result.markers} marqueur(s), ${result.listens} écoute(s), '
-      '${result.playlists} playlist(s). '
+      '${result.playlists} playlist(s), '
+      '${result.images} image(s) d’artistes. '
       'Fichiers introuvables : ${result.missing.length}.',
     );
   } catch (e) {
@@ -107,6 +110,18 @@ class GroupsPage extends StatelessWidget {
     MaterialPageRoute<void>(builder: (_) => GroupPage(app, group)),
   );
 
+  /// The picture chosen for an artist, the icon of the page otherwise.
+  Widget _avatar(Group group) {
+    if (icon == Icons.person) app.images.want(group.title);
+    final file = icon == Icons.person ? app.images.of(group.title) : null;
+    return CircleAvatar(
+      backgroundImage: file == null
+          ? null
+          : ResizeImage(FileImage(file), width: 160),
+      child: file == null ? Icon(icon) : null,
+    );
+  }
+
   List<Action<String>> _actions(BuildContext context) {
     List<Group> of(List<String> chosen) {
       final byKey = {for (final g in groups) g.key: g};
@@ -157,13 +172,17 @@ class GroupsPage extends StatelessWidget {
             itemCount: groups.length,
             itemBuilder: (context, i) => ListTile(
               selected: chosen.contains(keys[i]),
-              leading: CircleAvatar(
-                child: Icon(chosen.contains(keys[i]) ? Icons.check : icon),
-              ),
+              leading: chosen.contains(keys[i])
+                  ? const CircleAvatar(child: Icon(Icons.check))
+                  : _avatar(groups[i]),
               title: Text(groups[i].title),
               subtitle: Text(groups[i].subtitle),
-              trailing: icon == Icons.folder && chosen.isEmpty
+              trailing: chosen.isNotEmpty
+                  ? null
+                  : icon == Icons.folder
                   ? FolderMenu(app, groups[i])
+                  : icon == Icons.person
+                  ? ImageMenu(app, groups[i].title)
                   : null,
               onTap: tap(i),
               onLongPress: () => toggle(keys[i]),
@@ -227,6 +246,40 @@ class GroupsPage extends StatelessWidget {
       },
     );
   }
+}
+
+/// Chooses or removes the picture of an artist.
+class ImageMenu extends StatelessWidget {
+  const ImageMenu(this.app, this.artist, {super.key});
+
+  final App app;
+  final String artist;
+
+  Future<void> _choose(ScaffoldMessengerState messenger) async {
+    try {
+      final picked = await FilePicker.pickFiles(type: FileType.image);
+      if (picked.isEmpty) return;
+      await app.images.set(artist, await picked.first.readAsBytes());
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: () => _choose(ScaffoldMessenger.of(context)),
+        child: const Text('Choisir une image'),
+      ),
+      if (app.images.of(artist) != null)
+        PopupMenuItem(
+          value: () => app.images.remove(artist),
+          child: const Text('Retirer l’image'),
+        ),
+    ],
+  );
 }
 
 /// Puts a folder in one of the two lists.
@@ -390,6 +443,7 @@ class SettingsPage extends StatelessWidget {
         app.theme,
         app.theme.mode,
         app.artists,
+        app.images,
       ]),
       builder: (context, _) => ListView(
         children: [
@@ -432,6 +486,21 @@ class SettingsPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: (_) => FiltersPage(app)),
+            ),
+          ),
+          const ListTile(
+            title: Text('Télécharger les images d’artistes'),
+            subtitle: Text('Les noms des artistes sont envoyés à Deezer.'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<Download>(
+              segments: [
+                for (final d in Download.values)
+                  ButtonSegment(value: d, label: Text(d.label)),
+              ],
+              selected: {app.images.download},
+              onSelectionChanged: (s) => app.images.allow(s.single),
             ),
           ),
           const ListTile(title: Text('Thème')),

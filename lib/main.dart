@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/artist_images.dart';
 import 'data/database.dart';
 import 'data/filters.dart';
 import 'data/library.dart';
@@ -69,6 +70,10 @@ Future<void> main() async {
     SearchHistory(preferences),
     annotations,
     ArtistSettings(preferences),
+    ArtistImages(
+      Directory(p.join(documents.path, 'artist_images')),
+      preferences,
+    ),
   );
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {

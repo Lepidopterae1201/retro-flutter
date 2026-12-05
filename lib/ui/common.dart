@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart' hide Action;
 
+import '../data/artist_images.dart';
 import '../data/covers.dart';
 import '../data/database.dart';
 import '../data/filters.dart';
@@ -30,6 +31,7 @@ class App {
     this.history,
     this.annotations,
     this.artists,
+    this.images,
   );
 
   final Library library;
@@ -41,6 +43,7 @@ class App {
   final SearchHistory history;
   final Annotations annotations;
   final ArtistSettings artists;
+  final ArtistImages images;
 }
 
 String time(Duration d) {

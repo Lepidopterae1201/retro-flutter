@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:retro_phalene/data/artist_images.dart';
 import 'package:retro_phalene/data/database.dart';
 import 'package:retro_phalene/data/playlists.dart';
 import 'package:retro_phalene/tags/annotations.dart';
@@ -22,11 +24,11 @@ class FakeWatch extends Fake implements Stopwatch {
   void reset() => elapsed = Duration.zero;
 }
 
-Song song(String path) => Song(
+Song song(String path, [String artist = '']) => Song(
   id: path.hashCode,
   path: path,
   title: path,
-  artist: '',
+  artist: artist,
   album: '',
   albumArtist: '',
   genre: '',
@@ -40,6 +42,7 @@ Song song(String path) => Song(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('artists: default separator, overrides and feat', () {
     expect(artistsOf('Bigflo & Oli', 'Song'), ['Bigflo', 'Oli']);
     expect(artistsOf('R3HAB, Inna & Sash!', 'Song'), ['R3HAB, Inna', 'Sash!']);
@@ -132,7 +135,8 @@ void main() {
 
     test('a backup of the Android version is merged once', () async {
       SharedPreferences.setMockInitialValues({});
-      final artists = ArtistSettings(await SharedPreferences.getInstance());
+      final preferences = await SharedPreferences.getInstance();
+      final artists = ArtistSettings(preferences);
       final json = jsonEncode({
         'tags': [
           {'id': 7, 'name': 'Calme', 'key': 'calme'},
@@ -180,6 +184,7 @@ void main() {
       }
 
       add('annotations.json', json);
+      add('artistImages/custom_artist_images/#1#The_Band.jpeg', 'x');
       add('Playlists/Soir.m3u', '#EXTM3U\n/old/Album/a.mp3\n');
       add(
         'prefs/x.perso_preferences.xml',
@@ -187,15 +192,20 @@ void main() {
             '{&quot;A \\u0026 B&quot;:&quot;&quot;}</string></map>',
       );
       final bytes = ZipEncoder().encode(archive);
+      final folder = Directory.systemTemp.createTempSync('backup');
+      addTearDown(() => folder.deleteSync(recursive: true));
       Future<Imported> run() => importBackup(
         bytes,
-        songs: [song('/new/Album/a.mp3')],
+        songs: [song('/new/Album/a.mp3', 'The Band')],
         annotations: annotations,
         playlists: PlaylistStore(database, '/home'),
         artists: artists,
+        images: ArtistImages(folder, preferences),
       );
 
       final first = await run();
+      expect(first.images, 1);
+      expect(ArtistImages(folder, preferences).of('the band'), isNotNull);
       expect(
         (first.tags, first.comments, first.markers, first.listens),
         (1, 1, 1, 1),

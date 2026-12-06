@@ -8,6 +8,24 @@ une réécriture sans code commun, et de ma version personnelle de celle-ci. Int
 français et en anglais. Version actuelle : **1.2.0**
 ([notes de version](RELEASE_NOTES.md)).
 
+## En images
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/player.png" alt="Le lecteur" width="220"><br><b>Lecteur</b><br>aléatoire et répétition conservés, Cast, minuteur, vitesse, paroles, favoris, tags et file d'attente</td>
+    <td align="center" width="33%"><img src="docs/screenshots/playlists.png" alt="Les playlists" width="220"><br><b>Playlists</b><br>favoris, listes automatiques (récents, plus écoutés, jamais écoutés, écoutés récemment), playlists intelligentes à règles, import M3U</td>
+    <td align="center" width="33%"><img src="docs/screenshots/statistics.png" alt="Les statistiques" width="220"><br><b>Statistiques</b><br>historique, série de jours, heures d'écoute, classements, récap de l'année</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/sleep-timer.png" alt="Le minuteur" width="220"><br><b>Minuteur</b><br>arrêt progressif, ou à la fin du titre en cours</td>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="Les réglages de lecture" width="220"><br><b>Réglages</b><br>fondu enchaîné, silences ignorés, normalisation du volume, reprise à la connexion</td>
+    <td align="center"><img src="docs/screenshots/radio.png" alt="Les radios" width="220"><br><b>Radio</b><br>recherche de stations en ligne et radios favorites</td>
+  </tr>
+</table>
+
+Les captures viennent d'un Galaxy S23. Les pochettes de ma bibliothèque n'y
+figurent pas, car elles appartiennent à leurs auteurs.
+
 ## Fonctions
 
 - **Bibliothèque** : titres, albums, artistes (plusieurs par titre), dossiers,

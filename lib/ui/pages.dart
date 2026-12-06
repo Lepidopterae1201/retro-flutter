@@ -667,12 +667,12 @@ class SettingsPage extends StatelessWidget {
             onTap: app.library.rescan,
           ),
           ListTile(
-            leading: const Icon(Icons.privacy_tip),
-            title: Text(tr('Confidentialité')),
-            subtitle: Text(tr('Ce qui quitte le téléphone, et quand')),
+            leading: const Icon(Icons.cleaning_services),
+            title: Text(tr('Doublons et nettoyage')),
+            subtitle: Text(tr('Copies, pochettes et tags manquants')),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(builder: (_) => const PrivacyPage()),
+              MaterialPageRoute<void>(builder: (_) => CleanupPage(app)),
             ),
           ),
           ListTile(
@@ -819,12 +819,12 @@ class SettingsPage extends StatelessWidget {
           ),
           _heading(context, tr('À propos')),
           ListTile(
-            leading: const Icon(Icons.cleaning_services),
-            title: Text(tr('Doublons et nettoyage')),
-            subtitle: Text(tr('Copies, pochettes et tags manquants')),
+            leading: const Icon(Icons.privacy_tip),
+            title: Text(tr('Confidentialité')),
+            subtitle: Text(tr('Ce qui quitte le téléphone, et quand')),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(builder: (_) => CleanupPage(app)),
+              MaterialPageRoute<void>(builder: (_) => const PrivacyPage()),
             ),
           ),
         ],

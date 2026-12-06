@@ -21,9 +21,14 @@ français et en anglais. Version actuelle : **1.2.0**
     <td align="center"><img src="docs/screenshots/settings.png" alt="Les réglages de lecture" width="220"><br><b>Réglages</b><br>fondu enchaîné, silences ignorés, normalisation du volume, reprise à la connexion</td>
     <td align="center"><img src="docs/screenshots/radio.png" alt="Les radios" width="220"><br><b>Radio</b><br>recherche de stations en ligne et radios favorites</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/jam.png" alt="Un Jam" width="220"><br><b>Jam</b><br>écoute partagée : les invités rejoignent par QR code depuis leur navigateur, proposent des titres, votent et discutent</td>
+    <td align="center"><img src="docs/screenshots/podcast.png" alt="Un podcast" width="220"><br><b>Podcasts</b><br>abonnement RSS, téléchargement des épisodes à la main ou automatique</td>
+    <td></td>
+  </tr>
 </table>
 
-Les captures viennent d'un Galaxy S23. Les pochettes de ma bibliothèque n'y
+Les captures viennent d'un Galaxy S23 (le Jam est terminé, son QR code n'est plus valable). Les pochettes de ma bibliothèque n'y
 figurent pas, car elles appartiennent à leurs auteurs.
 
 ## Fonctions

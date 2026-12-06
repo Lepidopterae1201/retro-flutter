@@ -41,6 +41,18 @@ class MainActivity : AudioServiceActivity() {
                 }
                 result.success(null)
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "update") return@setMethodCallHandler result.notImplemented()
+                PlayerWidget.remember(
+                    applicationContext,
+                    call.argument<String>("title"),
+                    call.argument<String>("artist"),
+                    call.argument<Boolean>("playing") ?: false,
+                    call.argument<String>("cover"),
+                )
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "retro_phalene/files")
             .setMethodCallHandler { call, result ->
                 if (call.method != "allowWrite") return@setMethodCallHandler result.notImplemented()

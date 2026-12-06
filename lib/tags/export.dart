@@ -17,7 +17,11 @@ const savedSettings = {
   'nav_order', 'nav_hidden', 'accent', 'theme_mode', 'excluded_folders', //
   'allowed_folders', 'hidden_songs', 'minimum_seconds', 'search_history',
   'auto_download_images_policy', 'jam_name', 'artist_separators',
-  'artist_separator_overrides', 'language',
+  'artist_separator_overrides', 'language', 'sort_songs', 'sort_albums',
+  'sort_artists', 'sort_folders', 'sort_playlists', 'sort_liked', 'crossfade',
+  'crossfade_last', 'sleep_minutes', 'sleep_finish', 'smart_lists', 'eq_on',
+  'eq_gains', 'eq_boost', 'resume_on_device',
+  'silence_end', 'silence_start', 'silence_careful',
 };
 
 /// Everything the application knows, music files aside. Annotations, radios,

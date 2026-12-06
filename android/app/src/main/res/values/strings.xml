@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Titre en cours, précédent, lecture et suivant</string>
+    <string name="widget_nothing">Phalène Music</string>
+</resources>

@@ -15,8 +15,12 @@ import '../player/handler.dart';
 import '../tags/export.dart';
 import '../tags/logic.dart';
 import 'common.dart';
+import '../player/effects.dart';
+import 'cleanup.dart';
+import 'equalizer.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
+import 'privacy.dart';
 import 'playlists.dart';
 import 'selection.dart';
 import 'theme.dart';
@@ -545,6 +549,113 @@ class SettingsPage extends StatelessWidget {
       ]),
       builder: (context, _) => ListView(
         children: [
+          _heading(context, tr('Lecture')),
+          ListTile(
+            title: Text(tr('Fondu enchaîné')),
+            subtitle: Text(tr('Les titres se mélangent à la fin de chacun.')),
+          ),
+          ValueListenableBuilder<int>(
+            valueListenable: app.handler.crossfade,
+            builder: (context, seconds, _) => Column(
+              children: [
+                SwitchListTile(
+                  title: Text(tr('Activer le fondu')),
+                  value: seconds > 0,
+                  onChanged: (on) => app.handler.setCrossfade(
+                    on ? app.handler.crossfadeLast : 0,
+                  ),
+                ),
+                if (seconds > 0)
+                  ListTile(
+                    title: Text(tr('Durée : {0} s', [seconds])),
+                    subtitle: Slider(
+                      value: seconds.toDouble(),
+                      min: 1,
+                      max: 20,
+                      divisions: 19,
+                      label: '$seconds s',
+                      onChanged: (v) => app.handler.setCrossfade(v.round()),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: app.handler.silenceEnd,
+            builder: (context, on, _) => SwitchListTile(
+              title: Text(tr('Ignorer les silences de fin')),
+              subtitle: Text(
+                tr(
+                  'Le titre suivant arrive dès le dernier son, avec ou sans fondu.',
+                ),
+              ),
+              value: on,
+              onChanged: (v) => app.handler.setSilence(end: v),
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: app.handler.silenceStart,
+            builder: (context, on, _) => SwitchListTile(
+              title: Text(tr('Ignorer les silences de début')),
+              subtitle: Text(tr('Le titre démarre à son premier son.')),
+              value: on,
+              onChanged: (v) => app.handler.setSilence(start: v),
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: app.handler.silenceCareful,
+            builder: (context, careful, _) => ListenableBuilder(
+              listenable: Listenable.merge([
+                app.handler.silenceEnd,
+                app.handler.silenceStart,
+              ]),
+              builder: (context, _) =>
+                  app.handler.silenceEnd.value || app.handler.silenceStart.value
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: SegmentedButton<bool>(
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(tr('Sensibilité normale')),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(tr('Prudente')),
+                          ),
+                        ],
+                        selected: {careful},
+                        onSelectionChanged: (s) =>
+                            app.handler.setSilence(careful: s.single),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: app.handler.resumeOnDevice,
+            builder: (context, on, _) => SwitchListTile(
+              title: Text(tr('Reprendre à la connexion')),
+              subtitle: Text(
+                tr(
+                  'Lance la musique quand un casque ou la voiture se connecte.',
+                ),
+              ),
+              value: on,
+              onChanged: app.handler.setResumeOnDevice,
+            ),
+          ),
+          if (Effects.supported)
+            ListTile(
+              leading: const Icon(Icons.equalizer),
+              title: Text(tr('Égaliseur')),
+              subtitle: Text(tr('Réglage des fréquences et volume en plus')),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => EqualizerPage(app)),
+              ),
+            ),
+          _heading(context, tr('Bibliothèque')),
           ListTile(
             leading: const Icon(Icons.add),
             title: Text(tr('Importer des fichiers')),
@@ -556,16 +667,13 @@ class SettingsPage extends StatelessWidget {
             onTap: app.library.rescan,
           ),
           ListTile(
-            leading: const Icon(Icons.save),
-            title: Text(tr('Sauvegarder')),
-            subtitle: Text(tr('Tout sauf la musique, dans un fichier')),
-            onTap: () => saveBackup(context, app),
-          ),
-          ListTile(
-            leading: const Icon(Icons.restore),
-            title: Text(tr('Importer une sauvegarde')),
-            subtitle: Text(tr('De cette application ou de la version Android')),
-            onTap: () => importAndroidBackup(context, app),
+            leading: const Icon(Icons.privacy_tip),
+            title: Text(tr('Confidentialité')),
+            subtitle: Text(tr('Ce qui quitte le téléphone, et quand')),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const PrivacyPage()),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.group),
@@ -609,6 +717,7 @@ class SettingsPage extends StatelessWidget {
               onSelectionChanged: (s) => app.images.allow(s.single),
             ),
           ),
+          _heading(context, tr('Apparence')),
           ListTile(title: Text(tr('Langue'))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -670,36 +779,6 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
           ListTile(
-            title: Text(tr('Fondu enchaîné')),
-            subtitle: Text(tr('Les titres se mélangent à la fin de chacun.')),
-          ),
-          ValueListenableBuilder<int>(
-            valueListenable: app.handler.crossfade,
-            builder: (context, seconds, _) => Column(
-              children: [
-                SwitchListTile(
-                  title: Text(tr('Activer le fondu')),
-                  value: seconds > 0,
-                  onChanged: (on) => app.handler.setCrossfade(
-                    on ? app.handler.crossfadeLast : 0,
-                  ),
-                ),
-                if (seconds > 0)
-                  ListTile(
-                    title: Text(tr('Durée : {0} s', [seconds])),
-                    subtitle: Slider(
-                      value: seconds.toDouble(),
-                      min: 1,
-                      max: 20,
-                      divisions: 19,
-                      label: '$seconds s',
-                      onChanged: (v) => app.handler.setCrossfade(v.round()),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          ListTile(
             title: Text(tr('Barre du bas')),
             subtitle: Text(tr('Maintenir la poignée pour changer l’ordre.')),
           ),
@@ -725,8 +804,42 @@ class SettingsPage extends StatelessWidget {
                 ),
             ],
           ),
+          _heading(context, tr('Données')),
+          ListTile(
+            leading: const Icon(Icons.save),
+            title: Text(tr('Sauvegarder')),
+            subtitle: Text(tr('Tout sauf la musique, dans un fichier')),
+            onTap: () => saveBackup(context, app),
+          ),
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: Text(tr('Importer une sauvegarde')),
+            subtitle: Text(tr('De cette application ou de la version Android')),
+            onTap: () => importAndroidBackup(context, app),
+          ),
+          _heading(context, tr('À propos')),
+          ListTile(
+            leading: const Icon(Icons.cleaning_services),
+            title: Text(tr('Doublons et nettoyage')),
+            subtitle: Text(tr('Copies, pochettes et tags manquants')),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => CleanupPage(app)),
+            ),
+          ),
         ],
       ),
     );
   }
 }
+
+/// A title above a group of settings.
+Widget _heading(BuildContext context, String text) => Padding(
+  padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+  child: Text(
+    text,
+    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+      color: Theme.of(context).colorScheme.primary,
+    ),
+  ),
+);

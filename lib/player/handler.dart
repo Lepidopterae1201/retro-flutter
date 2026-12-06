@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -15,7 +15,9 @@ import '../data/grouping.dart';
 import '../radio/stations.dart';
 import '../spoken/spoken.dart';
 import '../tags/logic.dart';
+import 'effects.dart';
 import 'mix.dart';
+import 'silence.dart';
 import 'order.dart';
 
 MediaItem itemOf(Song song) => MediaItem(
@@ -72,6 +74,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     player.loopModeStream.listen((_) => _publish());
     player.positionStream.listen(_maybeMix);
     player.processingStateStream.listen((state) {
+      if (state == ProcessingState.ready && !_effectsApplied) {
+        _effectsApplied = true;
+        effects.apply();
+      }
       // The queue came to its end: nothing left to wait for.
       if (state == ProcessingState.completed) cancelSleep();
     });
@@ -110,7 +116,9 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     });
   }
 
-  final player = AudioPlayer();
+  final effects = Effects();
+  bool _effectsApplied = false;
+  late final player = AudioPlayer(audioPipeline: effects.pipeline);
 
   /// Seconds of crossfade between songs; 0 for none.
   final crossfade = ValueNotifier<int>(0);
@@ -122,6 +130,74 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
 
   /// Told before a crossfade: false while casting or in a Jam.
   bool Function() mixAllowed = () => true;
+
+  /// Skips the quiet start or end of songs, once found.
+  Silencer? silencer;
+  final silenceEnd = ValueNotifier<bool>(false);
+  final silenceStart = ValueNotifier<bool>(false);
+  final silenceCareful = ValueNotifier<bool>(false);
+  final _silences = <String, Silences>{};
+
+  Future<void> setSilence({bool? end, bool? start, bool? careful}) async {
+    silenceEnd.value = end ?? silenceEnd.value;
+    silenceStart.value = start ?? silenceStart.value;
+    if (careful != null && careful != silenceCareful.value) {
+      silenceCareful.value = careful;
+      // What was found with the other threshold is not valid.
+      _silences.clear();
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('silence_end', silenceEnd.value);
+    await preferences.setBool('silence_start', silenceStart.value);
+    await preferences.setBool('silence_careful', silenceCareful.value);
+    // The song playing is looked at now.
+    _prepareSilences(player.sequenceState);
+  }
+
+  /// Starts the music when headphones or a car are connected.
+  final resumeOnDevice = ValueNotifier<bool>(false);
+
+  Future<void> setResumeOnDevice(bool on) async {
+    resumeOnDevice.value = on;
+    await (await SharedPreferences.getInstance()).setBool(
+      'resume_on_device',
+      on,
+    );
+  }
+
+  /// Gives the entries under a node of the tree shown to cars.
+  Future<List<MediaItem>> Function(String parent)? browse;
+
+  // What each node last gave: a song chosen there plays with its neighbours.
+  final _browsed = <String, List<MediaItem>>{};
+
+  @override
+  Future<List<MediaItem>> getChildren(
+    String parentMediaId, [
+    Map<String, dynamic>? options,
+  ]) async {
+    final found = await browse?.call(parentMediaId) ?? [];
+    _browsed[parentMediaId] = [
+      for (final item in found)
+        if (item.playable ?? true) item,
+    ];
+    return found;
+  }
+
+  @override
+  Future<void> playFromMediaId(
+    String mediaId, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    for (final list in _browsed.values) {
+      final at = list.indexWhere((i) => i.id == mediaId);
+      if (at >= 0) return playAll(list, index: at);
+    }
+    // Unknown: a file still there is played alone.
+    if (File(mediaId).existsSync()) {
+      await playAll([MediaItem(id: mediaId, title: p.basename(mediaId))]);
+    }
+  }
 
   /// The sleep timer running, if any.
   final sleep = ValueNotifier<SleepTimer?>(null);
@@ -226,16 +302,33 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final next = index + 1 < items.length ? items[index + 1] : items.first;
     final spokenNext = spoken?.isSpoken(next.id) ?? false;
     if (spokenNow || spokenNext) return;
-    if (!shouldMix(
-      seconds: crossfade.value,
-      duration: player.duration,
-      position: position,
-      hasNext: hasNext,
-    )) {
-      return;
+    final total = player.duration;
+    if (total == null) return;
+    // The end that counts is the last sound, when asked.
+    final tail = Duration(
+      milliseconds: silenceEnd.value
+          ? _silences[items[index].id]?.endMs ?? 0
+          : 0,
+    );
+    final usable = total - tail;
+    if (crossfade.value > 0) {
+      if (!shouldMix(
+        seconds: crossfade.value,
+        duration: usable,
+        position: position,
+        hasNext: hasNext,
+      )) {
+        return;
+      }
+      _mixed = index;
+      _mix(items[index], next);
+    } else if (tail > Duration.zero &&
+        hasNext &&
+        position >= usable - const Duration(milliseconds: 100)) {
+      // No crossfade: the next song follows the last sound.
+      _mixed = index;
+      skipToNext();
     }
-    _mixed = index;
-    _mix(items[index], next);
   }
 
   Future<void> _mix(MediaItem old, MediaItem next) async {
@@ -251,9 +344,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       await player.setVolume(0);
       unawaited(ghost.play());
       await player.seekToNext();
-    } catch (_) {
+    } catch (e, s) {
+      debugPrint('mix: failed $e\n$s');
       return _endMix();
     }
+    debugPrint('mix: ramp started');
     final watch = Stopwatch()..start();
     _mixer?.cancel();
     _mixer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
@@ -364,6 +459,38 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       if (spot > Duration.zero) player.seek(spot);
       applySpeed();
       save();
+      _prepareSilences(state);
+    }
+  }
+
+  /// Learns the silences of the song and of the next one, then skips an intro.
+  void _prepareSilences(SequenceState state) {
+    if (!(silenceEnd.value || silenceStart.value)) return;
+    final current = state.currentSource?.tag as MediaItem?;
+    final at = state.currentIndex;
+    final next = at != null && at + 1 < state.sequence.length
+        ? state.sequence[at + 1].tag as MediaItem
+        : null;
+    _learn(current).then((_) => _skipIntro(current));
+    _learn(next);
+  }
+
+  Future<void> _learn(MediaItem? item) async {
+    final silencer = this.silencer;
+    if (item == null || silencer == null || _silences.containsKey(item.id)) {
+      return;
+    }
+    if (station != null || (spoken?.isSpoken(item.id) ?? false)) return;
+    final found = await silencer.of(item.id, careful: silenceCareful.value);
+    if (found != null) _silences[item.id] = found;
+  }
+
+  void _skipIntro(MediaItem? item) {
+    if (item == null || !silenceStart.value || station != null) return;
+    if (mediaItem.value?.id != item.id) return;
+    final start = _silences[item.id]?.startMs ?? 0;
+    if (start > 0 && player.position < Duration(milliseconds: start)) {
+      player.seek(Duration(milliseconds: start));
     }
   }
 
@@ -545,6 +672,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     crossfade.value = preferences.getInt(_crossfadeKey) ?? 0;
     crossfadeLast = preferences.getInt(_lastKey) ?? 6;
     sleepMinutes = preferences.getInt('sleep_minutes') ?? 30;
+    resumeOnDevice.value = preferences.getBool('resume_on_device') ?? false;
+    silenceEnd.value = preferences.getBool('silence_end') ?? false;
+    silenceStart.value = preferences.getBool('silence_start') ?? false;
+    silenceCareful.value = preferences.getBool('silence_careful') ?? false;
     sleepFinish = preferences.getBool('sleep_finish') ?? false;
     shuffle = preferences.getBool(_shuffled) ?? shuffle;
     final repeat = preferences.getInt(_repeated);

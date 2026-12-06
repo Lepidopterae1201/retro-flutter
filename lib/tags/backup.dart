@@ -211,6 +211,11 @@ Future<Imported> importBackup(
           'hidden_songs',
         }.contains(key);
         await switch (value) {
+          bool v => preferences.setBool(key, v),
+          num v when key == 'eq_boost' => preferences.setDouble(
+            key,
+            v.toDouble(),
+          ),
           int v => preferences.setInt(key, v),
           String v => preferences.setString(key, v),
           List v => preferences.setStringList(key, [

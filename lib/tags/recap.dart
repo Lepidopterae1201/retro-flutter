@@ -1,5 +1,12 @@
 import '../i18n.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database.dart';
@@ -133,6 +140,23 @@ class RecapPage extends StatefulWidget {
 class _RecapPageState extends State<RecapPage> {
   final controller = PageController();
   int page = 0;
+  final shot = GlobalKey();
+
+  /// The slide on screen, as a picture to share.
+  Future<void> _share() async {
+    final boundary =
+        shot.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return;
+    final folder = await getTemporaryDirectory();
+    final file = File(
+      p.join(folder.path, 'phalene-recap-${widget.recap.year}.png'),
+    );
+    await file.writeAsBytes(data.buffer.asUint8List());
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+  }
 
   @override
   void dispose() {
@@ -247,14 +271,24 @@ class _RecapPageState extends State<RecapPage> {
       appBar: AppBar(
         title: Text(tr('Récap {0}', [r.year])),
         backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: tr('Partager cette image'),
+            icon: const Icon(Icons.ios_share),
+            onPressed: _share,
+          ),
+        ],
       ),
       extendBodyBehindAppBar: true,
       body: Stack(
         children: [
-          PageView(
-            controller: controller,
-            onPageChanged: (i) => setState(() => page = i),
-            children: slides,
+          RepaintBoundary(
+            key: shot,
+            child: PageView(
+              controller: controller,
+              onPageChanged: (i) => setState(() => page = i),
+              children: slides,
+            ),
           ),
           Positioned(
             left: 0,

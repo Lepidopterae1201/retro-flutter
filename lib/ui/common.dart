@@ -10,6 +10,7 @@ import '../data/grouping.dart';
 import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
+import '../data/smart.dart';
 import '../data/sorting.dart';
 import '../cast/cast.dart';
 import '../cut/ui.dart';
@@ -46,6 +47,7 @@ class App {
     this.favourites,
     this.spoken,
     this.sorting,
+    this.smart,
   );
 
   final Library library;
@@ -65,6 +67,7 @@ class App {
   final Favourites favourites;
   final Spoken spoken;
   final Sorting sorting;
+  final SmartStore smart;
 
   late final jam = JamHost(this);
   late final cast = Cast(handler);

@@ -10,11 +10,13 @@ import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
+import '../data/smart.dart';
 import '../data/sorting.dart';
 import '../player/handler.dart';
 import '../tags/ui.dart';
 import 'common.dart';
 import 'player.dart';
+import 'smart.dart';
 import 'selection.dart';
 
 void _say(ScaffoldMessengerState messenger, String text) =>
@@ -205,6 +207,40 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     ];
   }
 
+  Widget _smartTile(BuildContext context, SmartRule rule) => ListTile(
+    leading: CircleAvatar(
+      child: Icon(rule.automatic ? Icons.bolt : Icons.auto_awesome),
+    ),
+    title: Text(rule.name),
+    subtitle: Text(rule.automatic ? tr('Automatique') : tr('Intelligente')),
+    trailing: rule.automatic
+        ? null
+        : PopupMenuButton<VoidCallback>(
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => SmartEditor(widget.app, rule: rule),
+                  ),
+                ),
+                child: Text(tr('Modifier la règle')),
+              ),
+              PopupMenuItem(
+                value: () => widget.app.smart.remove(rule.id),
+                child: Text(tr('Supprimer')),
+              ),
+            ],
+          ),
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SmartPage(widget.app, rule, widget.songs),
+      ),
+    ),
+  );
+
   List<(Playlist, int)> _ordered(List<(Playlist, int)>? found) {
     final (key, up) = widget.app.sorting.of('playlists', playlistKeys);
     return sortPlaylists(found ?? [], key, up);
@@ -216,67 +252,125 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     builder: (context, found) => Selectable<int>(
       items: [for (final (list, _) in _ordered(found.data)) list.id],
       actions: _actions(),
-      builder: (context, chosen, toggle) => ListView(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: Text(tr('Nouvelle playlist')),
-            onTap: _create,
-          ),
-          ListenableBuilder(
-            listenable: widget.app.liked,
-            builder: (context, _) => ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.favorite)),
-              title: Text(tr('Favoris')),
-              subtitle: Text(count(widget.app.liked.paths.length)),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => LikedPage(widget.app, widget.songs),
-                ),
-              ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.label),
-            title: Text(tr('Mes tags')),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => TagsPage(widget.app, widget.songs),
-              ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.file_open),
-            title: Text(tr('Importer un fichier M3U')),
-            onTap: () => _import(context, widget.app, widget.songs),
-          ),
-          const Divider(),
-          for (final (list, size) in _ordered(found.data))
-            ListTile(
-              selected: chosen.contains(list.id),
-              leading: CircleAvatar(
-                child: Icon(
-                  chosen.contains(list.id) ? Icons.check : Icons.queue_music,
-                ),
-              ),
-              title: Text(list.name),
-              subtitle: Text(count(size)),
-              onTap: chosen.isEmpty
-                  ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => PlaylistPage(widget.app, list.id),
-                      ),
-                    )
-                  : () => toggle(list.id),
-              onLongPress: () => toggle(list.id),
-            ),
-        ],
+      builder: (context, chosen, toggle) => ListenableBuilder(
+        listenable: Listenable.merge([widget.app.liked, widget.app.smart]),
+        builder: (context, _) => ListView(
+          children: [
+            _actionsRow(context),
+            ..._entries(context, found.data, chosen, toggle),
+          ],
+        ),
       ),
     ),
   );
+
+  /// The ways to make or reach a playlist, above the list.
+  Widget _actionsRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    child: Wrap(
+      spacing: 8,
+      children: [
+        ActionChip(
+          avatar: const Icon(Icons.add),
+          label: Text(tr('Nouvelle playlist')),
+          onPressed: _create,
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.auto_awesome),
+          label: Text(tr('Playlist intelligente')),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => SmartEditor(widget.app)),
+          ),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.file_open),
+          label: Text(tr('Importer un fichier M3U')),
+          onPressed: () => _import(context, widget.app, widget.songs),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.label),
+          label: Text(tr('Mes tags')),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => TagsPage(widget.app, widget.songs),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _likedTile(BuildContext context) => ListTile(
+    leading: const CircleAvatar(child: Icon(Icons.favorite)),
+    title: Text(tr('Favoris')),
+    subtitle: Text(count(widget.app.liked.paths.length)),
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => LikedPage(widget.app, widget.songs),
+      ),
+    ),
+  );
+
+  Widget _listTile(
+    BuildContext context,
+    Playlist list,
+    int size,
+    Set<int> chosen,
+    void Function(int) toggle,
+  ) => ListTile(
+    selected: chosen.contains(list.id),
+    leading: CircleAvatar(
+      child: Icon(chosen.contains(list.id) ? Icons.check : Icons.queue_music),
+    ),
+    title: Text(list.name),
+    subtitle: Text(count(size)),
+    onTap: chosen.isEmpty
+        ? () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PlaylistPage(widget.app, list.id),
+            ),
+          )
+        : () => toggle(list.id),
+    onLongPress: () => toggle(list.id),
+  );
+
+  /// One list: the favourites and the automatic ones first, then the
+  /// playlists and the smart ones together, in the order chosen.
+  List<Widget> _entries(
+    BuildContext context,
+    List<(Playlist, int)>? found,
+    Set<int> chosen,
+    void Function(int) toggle,
+  ) {
+    final (key, up) = widget.app.sorting.of('playlists', playlistKeys);
+    // A smart list has no stored size: by size, it follows the others.
+    final rows = <(String, int?, Widget)>[
+      for (final (list, size) in found ?? <(Playlist, int)>[])
+        (list.name, size, _listTile(context, list, size, chosen, toggle)),
+      for (final rule in widget.app.smart.all)
+        (rule.name, null, _smartTile(context, rule)),
+    ];
+    rows.sort((a, b) {
+      final byName = fold(a.$1).compareTo(fold(b.$1));
+      if (key.name != 'count') return up ? byName : -byName;
+      final (x, y) = (a.$2, b.$2);
+      if (x == null || y == null) {
+        if (x == y) return byName;
+        return x == null ? 1 : -1;
+      }
+      final bySize = x.compareTo(y);
+      return bySize != 0 ? (up ? bySize : -bySize) : byName;
+    });
+    return [
+      _likedTile(context),
+      for (final rule in automaticRules()) _smartTile(context, rule),
+      for (final (_, _, tile) in rows) tile,
+    ];
+  }
 }
 
 class PlaylistPage extends StatefulWidget {
@@ -426,6 +520,10 @@ class _PlaylistPageState extends State<PlaylistPage> {
   );
 }
 
+/// How the songs of a smart list are ordered: by its own rule, or like any song list.
+const ruleKey = SortKey('rule', 'Ordre de la règle');
+const smartKeys = [ruleKey, ...songKeys];
+
 /// The songs with the heart, shown like a playlist.
 class LikedPage extends StatelessWidget {
   const LikedPage(this.app, this.every, {super.key});
@@ -437,14 +535,18 @@ class LikedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Favoris'))),
+    appBar: AppBar(
+      title: Text(tr('Favoris')),
+      actions: [SortButton(app, 'liked', songKeys)],
+    ),
     body: ListenableBuilder(
-      listenable: app.liked,
+      listenable: Listenable.merge([app.liked, app.sorting]),
       builder: (context, _) {
         final songs = [
           for (final s in every)
             if (app.liked.has(s.path)) s,
         ];
+        final (key, up) = app.sorting.of('liked', songKeys);
         return songs.isEmpty
             ? Center(
                 child: Padding(
@@ -457,7 +559,7 @@ class LikedPage extends StatelessWidget {
                   ),
                 ),
               )
-            : SongList(app, songs, canHide: false);
+            : SongList(app, sortSongs(songs, key, up), canHide: false);
       },
     ),
     bottomNavigationBar: SafeArea(child: MiniPlayer(app)),

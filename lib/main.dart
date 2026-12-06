@@ -1,3 +1,4 @@
+// ignore_for_file: experimental_member_use
 import 'i18n.dart';
 import 'dart:io';
 
@@ -16,10 +17,14 @@ import 'data/filters.dart';
 import 'data/library.dart';
 import 'data/playlists.dart';
 import 'data/search_history.dart';
+import 'data/smart.dart';
 import 'data/sorting.dart';
 import 'jam/host.dart';
 import 'lyrics/store.dart';
+import 'player/browse.dart';
 import 'player/handler.dart';
+import 'player/silence.dart';
+import 'player/widget.dart';
 import 'radio/stations.dart';
 import 'spoken/spoken.dart';
 import 'tags/annotations.dart';
@@ -40,9 +45,33 @@ Future<void> main() async {
       androidNotificationChannelName: tr('Lecture'),
     ),
   );
-  await (await AudioSession.instance).configure(
-    const AudioSessionConfiguration.music(),
+  handler.effects.load(preferences);
+  handler.silencer = Silencer(
+    File(
+      p.join((await getApplicationDocumentsDirectory()).path, 'silences.json'),
+    ),
+    await getTemporaryDirectory(),
   );
+  final session = await AudioSession.instance;
+  await session.configure(const AudioSessionConfiguration.music());
+  const outputs = {
+    AudioDeviceType.bluetoothA2dp,
+    AudioDeviceType.wiredHeadphones,
+    AudioDeviceType.wiredHeadset,
+    AudioDeviceType.usbAudio,
+  };
+  session.devicesChangedEventStream.listen((change) {
+    final connected = change.devicesAdded.any(
+      (d) => d.isOutput && outputs.contains(d.type),
+    );
+    if (connected &&
+        handler.resumeOnDevice.value &&
+        !handler.player.playing &&
+        handler.station == null &&
+        handler.queue.value.isNotEmpty) {
+      handler.play();
+    }
+  });
   final documents = await getApplicationDocumentsDirectory();
   // iOS only shows the application its own folder; Android shares the device's.
   final database = AppDatabase();
@@ -92,8 +121,11 @@ Future<void> main() async {
     Favourites(preferences),
     spoken,
     Sorting(preferences),
+    SmartStore(preferences),
   );
   handler.mixAllowed = () => app.cast.device == null && app.jam.session == null;
+  connectBrowser(app, handler);
+  connectWidget(handler);
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {
     // The first covers Android 13 and later, the second the older ones.

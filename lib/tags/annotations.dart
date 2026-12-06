@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
+import '../data/smart.dart';
 import 'logic.dart';
 
 const likedName = 'Favoris';
@@ -266,5 +267,26 @@ class Liked extends ChangeNotifier {
     final all = files.toList();
     final add = all.any((f) => !has(f));
     return _notes.setLiked(all, add);
+  }
+}
+
+/// What the rules of smart playlists need to know.
+extension SmartFacts on Annotations {
+  Future<Facts> facts() async {
+    final plays = <String, int>{};
+    for (final l in await listens()) {
+      final file = path(l.path);
+      plays[file] = (plays[file] ?? 0) + 1;
+    }
+    final names = {
+      for (final t in await database.select(database.tags).get())
+        t.id: t.lookup,
+    };
+    final tags = <String, Set<String>>{};
+    for (final l in await database.select(database.songTags).get()) {
+      final name = names[l.tag];
+      if (name != null) (tags[path(l.path)] ??= {}).add(name);
+    }
+    return Facts(plays: plays, tags: tags);
   }
 }

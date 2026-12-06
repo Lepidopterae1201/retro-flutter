@@ -9,7 +9,6 @@ enum Destination {
   artists('Artistes', Icons.person),
   folders('Dossiers', Icons.folder),
   playlists('Playlists', Icons.queue_music),
-  liked('Favoris', Icons.favorite),
   search('Recherche', Icons.search),
   statistics('Statistiques', Icons.bar_chart),
   radio('Radio', Icons.radio),

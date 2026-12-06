@@ -214,7 +214,7 @@ class SongList extends StatelessWidget {
   /// Whether chosen songs can be left out of the library from here.
   final bool canHide;
 
-  void _play(int index, {bool shuffle = false}) {
+  void _play(int index, {bool? shuffle}) {
     onPlay?.call();
     app.handler.playAll(
       songs.map(itemOf).toList(),

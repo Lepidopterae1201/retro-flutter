@@ -107,6 +107,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   /// Seconds of crossfade between songs; 0 for none.
   final crossfade = ValueNotifier<int>(0);
   static const _crossfadeKey = 'crossfade';
+  static const _lastKey = 'crossfade_last';
+
+  /// The length used when the crossfade is switched on again.
+  int crossfadeLast = 6;
 
   /// Told before a crossfade: false while casting or in a Jam.
   bool Function() mixAllowed = () => true;
@@ -117,12 +121,12 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   int? _mixed;
 
   Future<void> setCrossfade(int seconds) async {
+    if (seconds > 0) crossfadeLast = seconds;
     crossfade.value = seconds;
     if (seconds == 0) _endMix();
-    await (await SharedPreferences.getInstance()).setInt(
-      _crossfadeKey,
-      seconds,
-    );
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_crossfadeKey, seconds);
+    await preferences.setInt(_lastKey, crossfadeLast);
   }
 
   void _maybeMix(Duration position) {
@@ -456,6 +460,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final preferences = await SharedPreferences.getInstance();
     // The choices come back even without a queue to restore.
     crossfade.value = preferences.getInt(_crossfadeKey) ?? 0;
+    crossfadeLast = preferences.getInt(_lastKey) ?? 6;
     shuffle = preferences.getBool(_shuffled) ?? shuffle;
     final repeat = preferences.getInt(_repeated);
     if (repeat != null) await player.setLoopMode(LoopMode.values[repeat]);
@@ -481,8 +486,13 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       final items = all.where((i) => File(i.id).existsSync()).toList();
       if (items.isEmpty) return;
       final found = items.indexWhere((i) => i.id == current);
-      shuffle = saved['shuffle'] as bool? ?? shuffle;
+      // The choice made in the player wins over what the last queue was.
+      shuffle =
+          preferences.getBool(_shuffled) ??
+          saved['shuffle'] as bool? ??
+          shuffle;
       _original = [...?(saved['original'] as List?)?.cast<String>()];
+      if (_original.isEmpty) _original = [for (final i in items) i.id];
       if (repeat == null) {
         await player.setLoopMode(LoopMode.values[saved['repeat'] as int? ?? 0]);
       }

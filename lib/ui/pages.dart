@@ -140,26 +140,6 @@ class SongsPage extends StatelessWidget {
 }
 
 /// The songs marked with the heart.
-class LikedPage extends StatelessWidget {
-  const LikedPage(this.app, this.songs, {super.key});
-
-  final App app;
-  final List<Song> songs;
-
-  @override
-  Widget build(BuildContext context) => songs.isEmpty
-      ? Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              tr('Aucun favori pour l’instant. Touchez le cœur d’un titre.'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        )
-      : SongList(app, songs);
-}
-
 /// Albums as a grid of covers, artists and folders as a list.
 class GroupsPage extends StatelessWidget {
   const GroupsPage(
@@ -693,19 +673,30 @@ class SettingsPage extends StatelessWidget {
             title: Text(tr('Fondu enchaîné')),
             subtitle: Text(tr('Les titres se mélangent à la fin de chacun.')),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ValueListenableBuilder<int>(
-              valueListenable: app.handler.crossfade,
-              builder: (context, seconds, _) => SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(value: 0, label: Text(tr('Non'))),
-                  for (final s in [3, 6, 9, 12])
-                    ButtonSegment(value: s, label: Text('$s s')),
-                ],
-                selected: {seconds},
-                onSelectionChanged: (s) => app.handler.setCrossfade(s.single),
-              ),
+          ValueListenableBuilder<int>(
+            valueListenable: app.handler.crossfade,
+            builder: (context, seconds, _) => Column(
+              children: [
+                SwitchListTile(
+                  title: Text(tr('Activer le fondu')),
+                  value: seconds > 0,
+                  onChanged: (on) => app.handler.setCrossfade(
+                    on ? app.handler.crossfadeLast : 0,
+                  ),
+                ),
+                if (seconds > 0)
+                  ListTile(
+                    title: Text(tr('Durée : {0} s', [seconds])),
+                    subtitle: Slider(
+                      value: seconds.toDouble(),
+                      min: 1,
+                      max: 20,
+                      divisions: 19,
+                      label: '$seconds s',
+                      onChanged: (v) => app.handler.setCrossfade(v.round()),
+                    ),
+                  ),
+              ],
             ),
           ),
           ListTile(

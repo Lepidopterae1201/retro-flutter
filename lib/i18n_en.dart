@@ -331,6 +331,8 @@ const englishTexts = <String, String>{
   'Playlist exportée': 'Playlist exported',
   'Supprimer « {0} » ?': 'Delete “{0}”?',
   'Trier': 'Sort',
+  'Activer le fondu': 'Enable crossfade',
+  'Durée : {0} s': 'Length: {0} s',
   'Ton année {0}': 'Your {0}',
   '{0} h': '{0} h',
   'd’écoute, soit {0} écoutes': 'of listening, {0} plays',

@@ -97,10 +97,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         groups('folders', folderKeys, folders(kept)),
         icon: Icons.folder,
       ),
-      Destination.liked => LikedPage(app, [
-        for (final s in every)
-          if (app.liked.has(s.path)) s,
-      ]),
       Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
       Destination.radio => RadioPage(app),

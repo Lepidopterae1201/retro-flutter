@@ -223,6 +223,20 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             title: Text(tr('Nouvelle playlist')),
             onTap: _create,
           ),
+          ListenableBuilder(
+            listenable: widget.app.liked,
+            builder: (context, _) => ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.favorite)),
+              title: Text(tr('Favoris')),
+              subtitle: Text(count(widget.app.liked.paths.length)),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => LikedPage(widget.app, widget.songs),
+                ),
+              ),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.label),
             title: Text(tr('Mes tags')),
@@ -409,5 +423,43 @@ class _PlaylistPageState extends State<PlaylistPage> {
         },
       ),
     ),
+  );
+}
+
+/// The songs with the heart, shown like a playlist.
+class LikedPage extends StatelessWidget {
+  const LikedPage(this.app, this.every, {super.key});
+
+  final App app;
+
+  /// Every song of the library.
+  final List<Song> every;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr('Favoris'))),
+    body: ListenableBuilder(
+      listenable: app.liked,
+      builder: (context, _) {
+        final songs = [
+          for (final s in every)
+            if (app.liked.has(s.path)) s,
+        ];
+        return songs.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    tr(
+                      'Aucun favori pour l’instant. Touchez le cœur d’un titre.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              )
+            : SongList(app, songs, canHide: false);
+      },
+    ),
+    bottomNavigationBar: SafeArea(child: MiniPlayer(app)),
   );
 }

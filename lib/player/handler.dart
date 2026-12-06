@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -406,11 +406,9 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       await player.setVolume(0);
       unawaited(ghost.play());
       await player.seekToNext();
-    } catch (e, s) {
-      debugPrint('mix: failed $e\n$s');
+    } catch (_) {
       return _endMix();
     }
-    debugPrint('mix: ramp started');
     final watch = Stopwatch()..start();
     _mixer?.cancel();
     _mixer = Timer.periodic(const Duration(milliseconds: 100), (timer) {

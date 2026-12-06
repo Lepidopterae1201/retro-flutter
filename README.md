@@ -2,11 +2,8 @@
 
 <img src="ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png" alt="Icône : un papillon de nuit" width="160">
 
-Un lecteur de musique locale pour Android et iOS, écrit en Flutter. Il s'inspire de
-[Retro Music](https://github.com/RetroMusicPlayer/RetroMusicPlayer), dont il est
-une réécriture sans code commun, et de ma version personnelle de celle-ci. Interface en
-français et en anglais. Version actuelle : **1.2.0**
-([notes de version](RELEASE_NOTES.md)).
+Un lecteur de musique locale pour Android et iOS, écrit en Flutter, en français
+et en anglais. Version actuelle : **1.2.0** ([notes de version](RELEASE_NOTES.md)).
 
 ## En images
 
@@ -25,11 +22,6 @@ français et en anglais. Version actuelle : **1.2.0**
     <td align="center"><img src="docs/screenshots/jam.png" alt="Un Jam" width="220"><br><b>Jam</b><br>écoute partagée : les invités rejoignent par QR code depuis leur navigateur, proposent des titres, votent et discutent</td>
     <td align="center"><img src="docs/screenshots/podcast.png" alt="Un podcast" width="220"><br><b>Podcasts</b><br>abonnement RSS, téléchargement des épisodes à la main ou automatique</td>
     <td></td>
-  </tr>
-</table>
-
-Les captures viennent d'un Galaxy S23 (le Jam est terminé, son QR code n'est plus valable). Les pochettes de ma bibliothèque n'y
-figurent pas, car elles appartiennent à leurs auteurs.
 
 ## Fonctions
 
@@ -39,35 +31,38 @@ figurent pas, car elles appartiennent à leurs auteurs.
 - **Lecture** : file d'attente, aléatoire et répétition conservés, contrôles du
   système, écran éteint.
   - fondu enchaîné réglable, silences de début et de fin ignorés ;
+  - normalisation du volume ;
   - minuteur d'arrêt (progressif ou à la fin du titre) ;
   - égaliseur et volume en plus (Android) ;
-  - reprise automatique à la connexion d'un casque ou de la voiture.
-  - normalisation du volume, recherche vocale dans la voiture, enregistrement de
-    la file d'attente en playlist ;
-- **Playlists** : favoris (cœur), playlists automatiques (récemment ajoutés, les
-  plus écoutés, jamais écoutés), playlists intelligentes à règles (tags, artiste,
-  genre, années, écoutes, date d'ajout), tri, import et export M3U.
+  - reprise automatique à la connexion d'un casque ou de la voiture ;
+  - enregistrement de la file d'attente en playlist.
+- **Playlists** : favoris (cœur), playlists automatiques (ajoutés récemment,
+  écoutés récemment, les plus écoutés, jamais écoutés), playlists intelligentes à
+  règles (tags, artiste, genre, années, écoutes, date d'ajout), tri, import et
+  export M3U.
 - **Annotations** : tags, commentaires, marqueurs (recherche et reprise de la
-  lecture à un marqueur), statistiques d'écoute et **récap de l'année**
-  (à partir du 15 décembre, partageable en image). Historique des écoutes, séries de jours, heures de la journée.
+  lecture à un marqueur).
+- **Statistiques** : classements par période, historique des écoutes, séries de
+  jours, heures de la journée, **récap de l'année** (à partir du 15 décembre,
+  partageable en image).
 - **Fichiers** : modification des informations et des pochettes (MP3, M4A),
   découpe audio, détection des doublons, des pochettes et des tags manquants.
 - **Paroles** : en ligne (LRCLIB), écrites ou collées, avec décalage réglable par
   titre.
 - **En ligne, à la demande** : pochettes et informations (MusicBrainz, Cover Art
   Archive), images d'artistes (Deezer, désactivé par défaut).
-- **Radios**, livres audio et podcasts avec chapitres, position et vitesse.
-  **Abonnement aux podcasts** (RSS) avec téléchargement automatique des derniers
+- **Radios, livres audio et podcasts** : chapitres, position et vitesse mémorisées.
+  Abonnement RSS aux podcasts, avec téléchargement automatique des derniers
   épisodes.
 - **Jam** : le téléphone héberge une écoute partagée. Les invités rejoignent
   depuis leur navigateur (QR code), proposent des morceaux, votent, discutent. On
   peut partir de n'importe quelle playlist, des favoris ou de toute la musique,
   sur le même réseau ou par Tailscale.
 - **Télé** : écran dédié au Jam et Google Cast (Android).
-- **Android** : widget d'accueil, parcours de la bibliothèque dans Android Auto.
-- **Sauvegarde** de ses données dans un fichier `.rmbak`, tris et réglages
-  compris.
-  **Sauvegarde automatique** hebdomadaire dans le dossier de son choix.
+- **Android** : widget d'accueil, parcours de la bibliothèque et recherche vocale
+  dans Android Auto.
+- **Sauvegarde** de ses données dans un fichier `.rmbak` (tris et réglages
+  compris), à la main ou automatiquement chaque semaine.
 
 ## Installer
 
@@ -99,20 +94,13 @@ flutter test
 flutter run
 ```
 
-## Publier une version
-
-1. Augmenter `version` dans `pubspec.yaml` (le numéro après le `+` doit toujours
-   grandir : c'est le `versionCode` d'Android).
-2. Mettre à jour `RELEASE_NOTES.md`.
-3. Pousser une étiquette `vX.Y.Z` : GitHub prépare un brouillon de version avec
-   l'IPA.
-4. Construire l'APK (`flutter build apk --release`) sur la machine qui détient la
-   clé de signature, l'ajouter au brouillon avec les notes de version, puis
-   publier.
-
-La signature est décrite dans `android/key.properties` (hors du dépôt) :
-`storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Sans ce fichier, l'APK
-est signé avec la clé de débogage et ne doit pas être publié.
+Pour publier : augmenter `version` dans `pubspec.yaml` (le numéro après le `+`
+doit toujours grandir), mettre à jour `RELEASE_NOTES.md`, puis pousser une
+étiquette `vX.Y.Z`. GitHub prépare un brouillon avec l'IPA. L'APK se construit
+avec `flutter build apk --release` sur la machine qui détient la clé de
+signature (`android/key.properties`, hors du dépôt : `storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`). Sans ce fichier, l'APK est signé
+avec la clé de débogage et ne doit pas être publié.
 
 ## Licence
 
@@ -120,8 +108,11 @@ est signé avec la clé de débogage et ne doit pas être publié.
 logiciels utilisés sont dans [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 et dans l'application (Réglages, À propos, Licences).
 
-Le projet a commencé comme adaptation de Retro Music Player (GPL v3). La version
-Flutter est une réécriture : une comparaison avec l'original (fichiers, images,
-textes, lignes de code) n'a trouvé aucune reprise. L'original reste cité comme
-inspiration. La prise en charge de Cast s'appuie sur Google Play Services, qui
-ne sont pas du logiciel libre.
+Phalène Music s'inspire de
+[Retro Music](https://github.com/RetroMusicPlayer/RetroMusicPlayer) (GPL v3),
+dont il est une réécriture sans code commun, et de ma version personnelle de
+celle-ci. La prise en charge de Cast s'appuie sur Google Play Services, qui ne
+sont pas du logiciel libre.
+
+Les captures viennent d'un Galaxy S23, sans les pochettes de ma bibliothèque, qui
+appartiennent à leurs auteurs.

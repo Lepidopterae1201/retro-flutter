@@ -1,8 +1,11 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import 'logic.dart';
+
+const likedName = 'Favoris';
 
 /// Tags, comments, markers and listens. They follow files, not library rows.
 class Annotations {
@@ -39,9 +42,32 @@ class Annotations {
             ..orderBy([(m) => OrderingTerm(expression: m.position)]))
           .watch();
 
+  Future<List<Listen>> listens() => database.select(database.listens).get();
+
   Stream<List<Listen>> watchListens() => (database.select(
     database.listens,
   )..orderBy([(l) => OrderingTerm.desc(l.playedAt)])).watch();
+
+  static final likedLookup = normalize(likedName);
+
+  /// Files with the heart.
+  Stream<Set<String>> watchLiked() {
+    final links = database.songTags;
+    final query = database.select(links).join([
+      innerJoin(_tags, _tags.id.equalsExp(links.tag)),
+    ])..where(_tags.lookup.equals(likedLookup));
+    return query.watch().map(
+      (rows) => {for (final r in rows) path(r.readTable(links).path)},
+    );
+  }
+
+  Future<void> setLiked(Iterable<String> files, bool liked) async {
+    if (liked) return addTag(likedName, files);
+    final found = await (database.select(
+      _tags,
+    )..where((t) => t.lookup.equals(likedLookup))).getSingleOrNull();
+    if (found != null) await removeTag(found.id, files);
+  }
 
   /// The tag of this name, whatever its capitals and accents, or a new one.
   Future<int> tag(String name) async {
@@ -158,6 +184,16 @@ class Annotations {
 
   Future<void> clearListens() => database.delete(database.listens).go();
 
+  /// Markers whose name contains [query], with the path of their file.
+  Future<List<Marker>> markersMatching(String query) async {
+    final wanted = normalize(query);
+    if (wanted.isEmpty) return [];
+    return [
+      for (final m in await database.select(database.markers).get())
+        if (normalize(m.label).contains(wanted)) m.copyWith(path: path(m.path)),
+    ];
+  }
+
   /// Files having a tag or a comment that contains [query].
   Future<Set<String>> matching(String query) async {
     final wanted = normalize(query);
@@ -207,5 +243,28 @@ class Annotations {
         updates: database.allTables.toSet(),
       );
     }
+  }
+}
+
+/// Songs marked with the heart. They are those of a tag named "Favoris", so
+/// that backups, searches and moved files already take care of them.
+class Liked extends ChangeNotifier {
+  Liked(this._notes) {
+    _notes.watchLiked().listen((found) {
+      paths = found;
+      notifyListeners();
+    });
+  }
+
+  final Annotations _notes;
+  Set<String> paths = {};
+
+  bool has(String path) => paths.contains(path);
+
+  /// Marks every song when one of them is not yet, unmarks them otherwise.
+  Future<void> toggle(Iterable<String> files) {
+    final all = files.toList();
+    final add = all.any((f) => !has(f));
+    return _notes.setLiked(all, add);
   }
 }

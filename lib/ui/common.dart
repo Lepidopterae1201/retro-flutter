@@ -10,6 +10,7 @@ import '../data/grouping.dart';
 import '../data/library.dart';
 import '../data/playlists.dart';
 import '../data/search_history.dart';
+import '../data/sorting.dart';
 import '../cast/cast.dart';
 import '../cut/ui.dart';
 import '../edit/ui.dart';
@@ -44,6 +45,7 @@ class App {
     this.documents,
     this.favourites,
     this.spoken,
+    this.sorting,
   );
 
   final Library library;
@@ -62,9 +64,11 @@ class App {
   final String documents;
   final Favourites favourites;
   final Spoken spoken;
+  final Sorting sorting;
 
   late final jam = JamHost(this);
   late final cast = Cast(handler);
+  late final liked = Liked(annotations);
 }
 
 String time(Duration d) {
@@ -125,6 +129,11 @@ List<Action<K>> songActions<K>(
       tr('Ajouter à une playlist'),
       (chosen) => addToPlaylist(context, app, songs(chosen)),
       icon: Icons.playlist_add,
+    ),
+    Action(
+      tr('Ajouter aux favoris'),
+      (chosen) => app.liked.toggle(songs(chosen).map((s) => s.path)),
+      icon: Icons.favorite_border,
     ),
     Action(tr('Lire'), (chosen) => app.handler.playAll(items(chosen))),
     Action(
@@ -344,6 +353,14 @@ class SongMenu extends StatelessWidget {
           child: Text(tr('Ajouter à la file')),
         ),
         PopupMenuItem(
+          value: () => app.liked.toggle([song.path]),
+          child: Text(
+            app.liked.has(song.path)
+                ? tr('Retirer des favoris')
+                : tr('Ajouter aux favoris'),
+          ),
+        ),
+        PopupMenuItem(
           value: () => addToPlaylist(page, app, [song]),
           child: Text(tr('Ajouter à une playlist')),
         ),
@@ -384,4 +401,61 @@ class SongMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Chooses how a page is ordered; choosing the same way again reverses it.
+class SortButton extends StatelessWidget {
+  const SortButton(this.app, this.page, this.keys, {super.key});
+
+  final App app;
+  final String page;
+  final List<SortKey> keys;
+
+  @override
+  Widget build(BuildContext context) {
+    final (current, up) = app.sorting.of(page, keys);
+    return PopupMenuButton<SortKey>(
+      tooltip: tr('Trier'),
+      icon: const Icon(Icons.sort),
+      onSelected: (key) => app.sorting.choose(page, keys, key),
+      itemBuilder: (context) => [
+        for (final key in keys)
+          PopupMenuItem(
+            value: key,
+            child: Row(
+              children: [
+                Expanded(child: Text(key.label)),
+                if (key == current)
+                  Icon(
+                    up ? Icons.arrow_upward : Icons.arrow_downward,
+                    size: 18,
+                    semanticLabel: up ? tr('Croissant') : tr('Décroissant'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The heart of a song: marks it as a favourite.
+class LikeButton extends StatelessWidget {
+  const LikeButton(this.app, this.path, {super.key});
+
+  final App app;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app.liked,
+    builder: (context, _) {
+      final liked = app.liked.has(path);
+      return IconButton(
+        tooltip: liked ? tr('Retirer des favoris') : tr('Ajouter aux favoris'),
+        icon: Icon(liked ? Icons.favorite : Icons.favorite_border),
+        onPressed: () => app.liked.toggle([path]),
+      );
+    },
+  );
 }

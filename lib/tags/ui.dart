@@ -1,4 +1,5 @@
 import '../i18n.dart';
+import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
@@ -370,9 +371,17 @@ class _SongNotesPageState extends State<SongNotesPage> {
                 _row(
                   title: '▶ ${formatMarker(m.position)}  ${m.label}',
                   onTap: () {
+                    final at = Duration(milliseconds: m.position);
                     if (_current) {
-                      widget.app.handler.seek(
-                        Duration(milliseconds: m.position),
+                      widget.app.handler.seek(at);
+                    } else {
+                      widget.app.handler.playAt(
+                        MediaItem(
+                          id: widget.path,
+                          title: widget.title,
+                          artist: widget.artist,
+                        ),
+                        at,
                       );
                     }
                   },

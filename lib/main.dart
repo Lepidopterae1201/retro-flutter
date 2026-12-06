@@ -16,6 +16,7 @@ import 'data/filters.dart';
 import 'data/library.dart';
 import 'data/playlists.dart';
 import 'data/search_history.dart';
+import 'data/sorting.dart';
 import 'jam/host.dart';
 import 'lyrics/store.dart';
 import 'player/handler.dart';
@@ -90,7 +91,9 @@ Future<void> main() async {
     documents.path,
     Favourites(preferences),
     spoken,
+    Sorting(preferences),
   );
+  handler.mixAllowed = () => app.cast.device == null && app.jam.session == null;
   runApp(PhaleneApp(app));
   if (Platform.isAndroid) {
     // The first covers Android 13 and later, the second the older ones.

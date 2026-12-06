@@ -17,6 +17,8 @@
 	<string>Permet à tes amis de rejoindre le Jam sur le même réseau.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

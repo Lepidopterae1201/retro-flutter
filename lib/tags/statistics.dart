@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../ui/common.dart';
 import 'logic.dart';
+import 'recap.dart';
 import 'ui.dart';
 
 enum _Period {
@@ -162,10 +163,28 @@ class _StatisticsPageState extends State<StatisticsPage> {
         ],
       ),
     );
+    final recaps = [
+      for (final y in ({
+        for (final l in all) at(l).year,
+      }.toList()..sort()).reversed)
+        if (enoughFor(all, y) && (y < now.year || recapYear(now) == y))
+          ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: Text(tr('Récap {0}', [y])),
+            subtitle: Text(tr('Ton année en musique')),
+            onTap: () => openRecap(
+              Navigator.of(context),
+              ScaffoldMessenger.of(context),
+              widget.app,
+              y,
+            ),
+          ),
+    ];
     if (shown.isEmpty) {
       return ListView(
         children: [
           chips,
+          ...recaps,
           Center(child: Text(tr('Aucune écoute sur cette période.'))),
         ],
       );
@@ -188,6 +207,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     return ListView(
       children: [
         chips,
+        ...recaps,
         ListTile(
           title: Text(tr('{0} écoute(s)', [shown.length])),
           subtitle: Text(tr('Environ {0}', [time(heard)])),

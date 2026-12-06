@@ -187,6 +187,12 @@ class _PlayerPageState extends State<PlayerPage> {
               );
             },
           ),
+          StreamBuilder<MediaItem?>(
+            stream: handler.mediaItem,
+            builder: (context, current) => current.data == null
+                ? const SizedBox.shrink()
+                : LikeButton(widget.app, current.data!.id),
+          ),
           IconButton(
             tooltip: tr('Tags, commentaires, marqueurs'),
             icon: const Icon(Icons.label),

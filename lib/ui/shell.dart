@@ -4,17 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/grouping.dart';
+import '../data/sorting.dart';
 import '../cast/keep.dart';
 import '../jam/ui.dart';
 import '../radio/ui.dart';
 import '../spoken/ui.dart';
+import '../tags/recap.dart';
 import '../tags/statistics.dart';
 import 'common.dart';
 import 'navigation.dart';
 import 'pages.dart';
 import 'player.dart';
 import 'playlists.dart';
-import 'trials.dart';
 
 /// The main screen: the chosen page, the mini player and the bottom bar.
 class Shell extends StatefulWidget {
@@ -27,6 +28,15 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  /// Pages that can be ordered, with the ways to do it.
+  static const _sortable = {
+    Destination.songs: songKeys,
+    Destination.albums: albumKeys,
+    Destination.artists: artistKeys,
+    Destination.folders: folderKeys,
+    Destination.playlists: playlistKeys,
+  };
+
   late final songs = widget.app.library.watchSongs();
   Destination? selected;
 
@@ -34,6 +44,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => offerRecap(context, widget.app, DateTime.now()),
+    );
   }
 
   @override
@@ -56,21 +69,38 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       for (final s in kept)
         if (!app.spoken.isSpoken(s.path)) s,
     ];
+    final sorting = app.sorting;
+    List<Group> groups(String page, List<SortKey> keys, List<Group> found) {
+      final (key, up) = sorting.of(page, keys);
+      return sortGroups(found, key, up);
+    }
+
     return switch (destination) {
-      Destination.songs => SongsPage(app, all),
+      Destination.songs => SongsPage(app, () {
+        final (key, up) = sorting.of('songs', songKeys);
+        return sortSongs(all, key, up);
+      }()),
       Destination.albums => GroupsPage(
         app,
-        albums(all),
+        groups('albums', albumKeys, albums(all)),
         icon: Icons.album,
         grid: true,
       ),
       Destination.artists => GroupsPage(
         app,
-        artists(all, app.artists.of),
+        groups('artists', artistKeys, artists(all, app.artists.of)),
         icon: Icons.person,
       ),
       Destination.statistics => StatisticsPage(app, every),
-      Destination.folders => GroupsPage(app, folders(kept), icon: Icons.folder),
+      Destination.folders => GroupsPage(
+        app,
+        groups('folders', folderKeys, folders(kept)),
+        icon: Icons.folder,
+      ),
+      Destination.liked => LikedPage(app, [
+        for (final s in every)
+          if (app.liked.has(s.path)) s,
+      ]),
       Destination.playlists => PlaylistsPage(app, every),
       Destination.search => SearchPage(app, all),
       Destination.radio => RadioPage(app),
@@ -79,7 +109,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         for (final s in kept)
           if (app.spoken.isSpoken(s.path)) s,
       ]),
-      Destination.settings => SettingsPage(app, trials: (_) => TrialsPage(app)),
+      Destination.settings => SettingsPage(app),
     };
   }
 
@@ -107,6 +137,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         widget.app.artists,
         widget.app.images,
         widget.app.spoken,
+        widget.app.sorting,
+        widget.app.liked,
       ]),
       builder: (context, _) {
         final visible = widget.app.navigation.visible;
@@ -114,6 +146,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         return Scaffold(
           appBar: AppBar(
             title: Text(current.label),
+            actions: [
+              if (_sortable[current] case final keys?)
+                SortButton(widget.app, current.name, keys),
+            ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(2),
               child: ValueListenableBuilder(

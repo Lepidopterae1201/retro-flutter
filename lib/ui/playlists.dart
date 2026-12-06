@@ -10,6 +10,7 @@ import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/m3u.dart';
 import '../data/playlists.dart';
+import '../data/sorting.dart';
 import '../player/handler.dart';
 import '../tags/ui.dart';
 import 'common.dart';
@@ -204,13 +205,16 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     ];
   }
 
+  List<(Playlist, int)> _ordered(List<(Playlist, int)>? found) {
+    final (key, up) = widget.app.sorting.of('playlists', playlistKeys);
+    return sortPlaylists(found ?? [], key, up);
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder(
     stream: lists,
     builder: (context, found) => Selectable<int>(
-      items: [
-        for (final (list, _) in found.data ?? <(Playlist, int)>[]) list.id,
-      ],
+      items: [for (final (list, _) in _ordered(found.data)) list.id],
       actions: _actions(),
       builder: (context, chosen, toggle) => ListView(
         children: [
@@ -235,7 +239,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             onTap: () => _import(context, widget.app, widget.songs),
           ),
           const Divider(),
-          for (final (list, size) in found.data ?? <(Playlist, int)>[])
+          for (final (list, size) in _ordered(found.data))
             ListTile(
               selected: chosen.contains(list.id),
               leading: CircleAvatar(

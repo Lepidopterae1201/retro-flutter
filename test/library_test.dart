@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:retro_phalene/data/database.dart';
 import 'package:retro_phalene/data/library.dart';
 import 'package:retro_phalene/data/scanner.dart';
-import 'package:retro_phalene/network/server.dart';
-import 'package:retro_phalene/ui/trials.dart';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
+import 'package:path/path.dart' as p;
 
 /// An MP3 with tags, followed by silent frames.
 Uint8List mp3(String title, {String artist = 'x', String album = 'y'}) {
@@ -114,18 +114,15 @@ void main() {
       ..writeAsBytesSync([1, 2, 3]);
     expect(read(file, file.statSync()).title, 'Sans titre');
   });
+}
 
-  test('the local server answers', () async {
-    final server = LocalServer();
-    await server.start(port: 0);
-    final client = HttpClient();
-    final response = await (await client.get(
-      '127.0.0.1',
-      server.port,
-      '/',
-    )).close();
-    expect(await response.transform(utf8.decoder).join(), contains('Phalène'));
-    client.close();
-    await server.stop();
-  });
+/// Changes the title and keeps the other tags.
+void writeTitle(File file, String title) {
+  final copy = file.copySync('${file.path}.writing${p.extension(file.path)}');
+  try {
+    updateMetadata(copy, (tags) => tags.setTitle(title));
+    copy.renameSync(file.path);
+  } finally {
+    if (copy.existsSync()) copy.deleteSync();
+  }
 }

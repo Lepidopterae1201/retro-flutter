@@ -11,7 +11,9 @@ import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/artist_images.dart';
 import '../tags/backup.dart';
+import '../player/handler.dart';
 import '../tags/export.dart';
+import '../tags/logic.dart';
 import 'common.dart';
 import 'filters_page.dart';
 import 'navigation.dart';
@@ -135,6 +137,27 @@ class SongsPage extends StatelessWidget {
           )
         : SongList(app, songs),
   );
+}
+
+/// The songs marked with the heart.
+class LikedPage extends StatelessWidget {
+  const LikedPage(this.app, this.songs, {super.key});
+
+  final App app;
+  final List<Song> songs;
+
+  @override
+  Widget build(BuildContext context) => songs.isEmpty
+      ? Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              tr('Aucun favori pour l’instant. Touchez le cœur d’un titre.'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        )
+      : SongList(app, songs);
 }
 
 /// Albums as a grid of covers, artists and folders as a list.
@@ -409,10 +432,22 @@ class _SearchPageState extends State<SearchPage> {
   /// Songs whose tags or comments match.
   Set<String> annotated = {};
 
+  /// Markers whose name matches, with their file as a full path.
+  List<Marker> markers = [];
+
   Future<void> _changed(String query) async {
-    setState(() => annotated = {});
+    setState(() {
+      annotated = {};
+      markers = [];
+    });
     final found = await widget.app.annotations.matching(query);
-    if (mounted && field.text == query) setState(() => annotated = found);
+    final marked = await widget.app.annotations.markersMatching(query);
+    if (mounted && field.text == query) {
+      setState(() {
+        annotated = found;
+        markers = marked;
+      });
+    }
   }
 
   @override
@@ -452,6 +487,32 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  /// Markers found, each one playing its song from there.
+  List<Widget> _markerRows() {
+    final byPath = {for (final s in widget.songs) s.path: s};
+    return [
+      for (final m in markers.take(5))
+        if (byPath[m.path] case final song?)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.bookmark),
+            title: Text(m.label),
+            subtitle: Text(
+              '${formatMarker(m.position)} · ${song.title} · ${artistOf(song)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () {
+              _remember();
+              widget.app.handler.playAt(
+                itemOf(song),
+                Duration(milliseconds: m.position),
+              );
+            },
+          ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final found = search(widget.songs, field.text, annotated);
@@ -461,7 +522,7 @@ class _SearchPageState extends State<SearchPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SearchBar(
             controller: field,
-            hintText: tr('Titre, artiste, tag, commentaire'),
+            hintText: tr('Titre, artiste, tag, commentaire, marqueur'),
             leading: const Icon(Icons.search),
             trailing: [
               if (field.text.isNotEmpty)
@@ -475,10 +536,11 @@ class _SearchPageState extends State<SearchPage> {
             onSubmitted: (_) => _remember(),
           ),
         ),
+        if (field.text.isNotEmpty) ..._markerRows(),
         Expanded(
           child: field.text.isEmpty
               ? _history()
-              : found.isEmpty
+              : found.isEmpty && markers.isEmpty
               ? Center(child: Text(tr('Aucun résultat')))
               : SongList(widget.app, found, onPlay: _remember),
         ),
@@ -488,11 +550,9 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage(this.app, {super.key, required this.trials});
+  const SettingsPage(this.app, {super.key});
 
   final App app;
-  final WidgetBuilder trials;
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -630,6 +690,25 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
           ListTile(
+            title: Text(tr('Fondu enchaîné')),
+            subtitle: Text(tr('Les titres se mélangent à la fin de chacun.')),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ValueListenableBuilder<int>(
+              valueListenable: app.handler.crossfade,
+              builder: (context, seconds, _) => SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 0, label: Text(tr('Non'))),
+                  for (final s in [3, 6, 9, 12])
+                    ButtonSegment(value: s, label: Text('$s s')),
+                ],
+                selected: {seconds},
+                onSelectionChanged: (s) => app.handler.setCrossfade(s.single),
+              ),
+            ),
+          ),
+          ListTile(
             title: Text(tr('Barre du bas')),
             subtitle: Text(tr('Maintenir la poignée pour changer l’ordre.')),
           ),
@@ -654,16 +733,6 @@ class SettingsPage extends StatelessWidget {
                       : (_) => app.navigation.toggle(d),
                 ),
             ],
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.science),
-            title: Text(tr('Essais de faisabilité')),
-            subtitle: Text(tr('Serveur local et écriture d’un titre')),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: trials),
-            ),
           ),
         ],
       ),

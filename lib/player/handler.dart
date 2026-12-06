@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +15,7 @@ import '../data/grouping.dart';
 import '../radio/stations.dart';
 import '../spoken/spoken.dart';
 import '../tags/logic.dart';
+import 'mix.dart';
 import 'order.dart';
 
 MediaItem itemOf(Song song) => MediaItem(
@@ -68,6 +70,11 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       }
     });
     player.loopModeStream.listen((_) => _publish());
+    player.positionStream.listen(_maybeMix);
+    player.playingStream.listen((playing) {
+      final ghost = _ghost;
+      if (ghost != null) playing ? ghost.play() : ghost.pause();
+    });
     player.icyMetadataStream.listen((icy) {
       final item = mediaItem.value;
       final title = icy?.info?.title?.trim();
@@ -96,6 +103,92 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   }
 
   final player = AudioPlayer();
+
+  /// Seconds of crossfade between songs; 0 for none.
+  final crossfade = ValueNotifier<int>(0);
+  static const _crossfadeKey = 'crossfade';
+
+  /// Told before a crossfade: false while casting or in a Jam.
+  bool Function() mixAllowed = () => true;
+
+  // The song being left plays on in this player while the next one arrives.
+  AudioPlayer? _ghost;
+  Timer? _mixer;
+  int? _mixed;
+
+  Future<void> setCrossfade(int seconds) async {
+    crossfade.value = seconds;
+    if (seconds == 0) _endMix();
+    await (await SharedPreferences.getInstance()).setInt(
+      _crossfadeKey,
+      seconds,
+    );
+  }
+
+  void _maybeMix(Duration position) {
+    final index = player.currentIndex;
+    final items = queue.value;
+    if (index == null || _mixed == index || _busy || station != null) return;
+    if (!player.playing || player.loopMode == LoopMode.one) return;
+    if (!mixAllowed() || index >= items.length) return;
+    final hasNext =
+        index + 1 < items.length && items.length > 1 ||
+        player.loopMode == LoopMode.all && items.length > 1;
+    // Spoken files are not mixed: they resume where they were left.
+    final spokenNow = spoken?.isSpoken(items[index].id) ?? false;
+    final next = index + 1 < items.length ? items[index + 1] : items.first;
+    final spokenNext = spoken?.isSpoken(next.id) ?? false;
+    if (spokenNow || spokenNext) return;
+    if (!shouldMix(
+      seconds: crossfade.value,
+      duration: player.duration,
+      position: position,
+      hasNext: hasNext,
+    )) {
+      return;
+    }
+    _mixed = index;
+    _mix(items[index], next);
+  }
+
+  Future<void> _mix(MediaItem old, MediaItem next) async {
+    final seconds = crossfade.value;
+    final ghost = AudioPlayer();
+    _ghost = ghost;
+    try {
+      await ghost.setFilePath(old.id);
+      // Loading took time: the song went on meanwhile.
+      if (_ghost != ghost) return ghost.dispose();
+      await ghost.seek(player.position);
+      if (_ghost != ghost || !player.playing) return _endMix();
+      await player.setVolume(0);
+      unawaited(ghost.play());
+      await player.seekToNext();
+    } catch (_) {
+      return _endMix();
+    }
+    final watch = Stopwatch()..start();
+    _mixer?.cancel();
+    _mixer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      final done = watch.elapsedMilliseconds / (seconds * 1000);
+      final (leaving, arriving) = mixVolumes(done);
+      ghost.setVolume(leaving);
+      player.setVolume(arriving);
+      if (done >= 1) _endMix();
+    });
+  }
+
+  /// Stops a crossfade, at once: the volume of the song playing is restored.
+  void _endMix() {
+    _mixer?.cancel();
+    _mixer = null;
+    final ghost = _ghost;
+    _ghost = null;
+    if (ghost != null) {
+      ghost.stop().whenComplete(ghost.dispose);
+      player.setVolume(1);
+    }
+  }
 
   /// Told each time a song has been heard long enough.
   void Function(MediaItem)? onListen;
@@ -224,6 +317,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     bool play = true,
   }) async {
     if (items.isEmpty) return;
+    _endMix();
     _remember();
     station = null;
     // A given order is for this queue only; asking for shuffle is a choice.
@@ -246,7 +340,15 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     if (play) await player.play();
   }
 
+  /// Plays [item] from [at], for a marker.
+  Future<void> playAt(MediaItem item, Duration at) async {
+    await playAll([item], play: false);
+    await player.seek(at);
+    await player.play();
+  }
+
   Future<void> clear() async {
+    _endMix();
     await player.stop();
     await player.clearAudioSources();
     queue.add([]);
@@ -353,6 +455,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   Future<void> restore() async {
     final preferences = await SharedPreferences.getInstance();
     // The choices come back even without a queue to restore.
+    crossfade.value = preferences.getInt(_crossfadeKey) ?? 0;
     shuffle = preferences.getBool(_shuffled) ?? shuffle;
     final repeat = preferences.getInt(_repeated);
     if (repeat != null) await player.setLoopMode(LoopMode.values[repeat]);
@@ -453,7 +556,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   Future<void> pause() => player.pause();
 
   @override
-  Future<void> seek(Duration position) => player.seek(position);
+  Future<void> seek(Duration position) {
+    _endMix();
+    return player.seek(position);
+  }
 
   /// "Repeat one" repeats at the end of a song, not when asked to change.
   Future<void> _change(Future<void> Function() skip) async {
@@ -465,23 +571,25 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
 
   @override
   Future<void> skipToNext() {
+    _endMix();
     _remember();
     return _change(player.seekToNext);
   }
 
   /// Back to the start first, to the previous song if already there.
   @override
-  Future<void> skipToPrevious() => player.position.inSeconds > 3
-      ? player.seek(Duration.zero)
-      : previousSong();
+  Future<void> skipToPrevious() =>
+      player.position.inSeconds > 3 ? seek(Duration.zero) : previousSong();
 
   Future<void> previousSong() {
+    _endMix();
     _remember();
     return _change(player.seekToPrevious);
   }
 
   @override
   Future<void> skipToQueueItem(int index) async {
+    _endMix();
     _remember();
     await player.seek(Duration.zero, index: index);
     await player.play();
@@ -489,6 +597,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
 
   @override
   Future<void> stop() async {
+    _endMix();
     _remember();
     await save();
     await player.stop();

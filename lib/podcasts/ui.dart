@@ -255,7 +255,11 @@ class _FeedPageState extends State<FeedPage> {
                             for (final n in [1, 3, 5])
                               ButtonSegment(
                                 value: n,
-                                label: Text(tr('{0} derniers', [n])),
+                                label: Text(
+                                  n == 1
+                                      ? tr('Le dernier')
+                                      : tr('{0} derniers', [n]),
+                                ),
                               ),
                           ],
                           selected: {podcasts.of(f.url)?.auto ?? 0},

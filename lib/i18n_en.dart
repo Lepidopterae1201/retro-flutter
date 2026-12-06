@@ -340,6 +340,7 @@ const englishTexts = <String, String>{
   'Playlist exportée': 'Playlist exported',
   'Supprimer « {0} » ?': 'Delete “{0}”?',
   'Trier': 'Sort',
+  'Le dernier': 'Latest',
   'L’adresse du flux est lue chez l’hébergeur du podcast, qui voit ton adresse IP. La recherche envoie tes mots à itunes.apple.com. La sauvegarde automatique reste dans un dossier du téléphone.':
       'The feed address is read from the podcast host, who sees your IP address. Searching sends your words to itunes.apple.com. The automatic backup stays in a folder of the phone.',
   'Licences': 'Licenses',

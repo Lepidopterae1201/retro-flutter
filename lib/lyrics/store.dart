@@ -1,3 +1,12 @@
+// Phalène Music, a music player.
+// Copyright (C) 2026 Lepidopterae1201
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 3 as published by
+// the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; see
+// the file LICENSE for the details.
+
 /// Lyrics kept by the application: the music files are not modified. Named like
 /// those of the Android application, so that its backups can be read.
 library;

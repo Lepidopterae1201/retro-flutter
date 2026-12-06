@@ -1,3 +1,12 @@
+// Phalène Music, a music player.
+// Copyright (C) 2026 Lepidopterae1201
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 3 as published by
+// the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; see
+// the file LICENSE for the details.
+
 import '../i18n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
@@ -875,6 +884,18 @@ class SettingsPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(builder: (_) => const PrivacyPage()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.gavel),
+            title: Text(tr('Licences')),
+            subtitle: Text(tr('GPL v3 et logiciels libres utilisés')),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: 'Phalène Music',
+              applicationVersion: '1.2.0',
+              applicationLegalese:
+                  'Copyright (C) 2026 Lepidopterae1201\nGPL v3',
             ),
           ),
         ],

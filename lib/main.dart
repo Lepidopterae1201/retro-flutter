@@ -1,9 +1,20 @@
+// Phalène Music, a music player.
+// Copyright (C) 2026 Lepidopterae1201
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 3 as published by
+// the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; see
+// the file LICENSE for the details.
+
 // ignore_for_file: experimental_member_use
 import 'i18n.dart';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path/path.dart' as p;
@@ -37,6 +48,19 @@ import 'ui/shell.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      ['Phalène Music'],
+      '''
+Copyright (C) 2026 Lepidopterae1201
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License version 3 as published by the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY.
+
+Source code and full text: https://github.com/Lepidopterae1201/retro-flutter/blob/main/LICENSE
+
+The Cast support on Android uses Google Play Services, which are not free software and have their own terms.''',
+    );
+  });
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
   chosenLanguage = preferences.getString(languageKey);

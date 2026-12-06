@@ -1,3 +1,70 @@
+# Phalène Music 1.2.0
+
+## Français
+
+### Lecture
+- **Normalisation du volume** (réglage, désactivé par défaut) : les titres trop
+  forts sont baissés, sans toucher aux plus doux.
+- **Recherche vocale** dans la voiture (Android Auto) : « joue Daft Punk »,
+  « joue mes favoris », ou toute la bibliothèque en aléatoire.
+- **Enregistrer la file d'attente** en playlist, depuis le lecteur.
+
+### Podcasts
+- **Abonnement RSS** : par adresse du flux ou par recherche. Page Podcasts
+  depuis l'onglet des contenus parlés.
+- **Téléchargement automatique** des 1, 3 ou 5 derniers épisodes, en Wi-Fi par
+  défaut, quand l'application est ouverte. Reprise de la lecture et chapitres
+  comme pour les autres contenus parlés.
+
+### Statistiques
+- **Historique** de toutes les écoutes, jour par jour, et playlist automatique
+  « Écoutés récemment ».
+- **Série de jours d'écoute** (en cours et record), **heures de la journée**,
+  titres écoutés « il y a un an ou plus, ce jour-là », **comparaison** avec la
+  période précédente.
+
+### Données
+- **Sauvegarde automatique** chaque semaine à l'ouverture, dans le dossier de
+  son choix (les 5 dernières sont gardées).
+
+### Licences
+- En-têtes de copyright dans les fichiers, page **Licences** dans les réglages,
+  `THIRD_PARTY_LICENSES.md`.
+- 110 tests automatiques, dont des tests d'interface.
+
+## English
+
+### Playback
+- **Volume normalization** (setting, off by default): songs that are too loud
+  are lowered, softer ones are left alone.
+- **Voice search** in the car (Android Auto): "play Daft Punk", "play my
+  favourites", or the whole library shuffled.
+- **Save the queue** as a playlist, from the player.
+
+### Podcasts
+- **RSS subscriptions**: by feed address or by search. A Podcasts page from the
+  spoken-audio tab.
+- **Automatic download** of the latest 1, 3 or 5 episodes, over Wi-Fi by
+  default, while the application is open. Resume and chapters work as for other
+  spoken audio.
+
+### Statistics
+- **History** of every listen, day by day, and an automatic **Recently played**
+  playlist.
+- **Listening streak** (current and best), **hours of the day**, songs heard "a
+  year or more ago, on this day", and **comparison** with the previous period.
+
+### Data
+- **Automatic backup** every week when the application opens, in the folder of
+  your choice (the latest 5 are kept).
+
+### Licenses
+- Copyright headers in the files, a **Licenses** page in the settings,
+  `THIRD_PARTY_LICENSES.md`.
+- 110 automated tests, including interface tests.
+
+---
+
 # Phalène Music 1.1.0
 
 ## Français

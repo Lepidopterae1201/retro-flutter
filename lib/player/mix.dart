@@ -1,3 +1,12 @@
+// Phalène Music, a music player.
+// Copyright (C) 2026 Lepidopterae1201
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 3 as published by
+// the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; see
+// the file LICENSE for the details.
+
 /// The volumes of the two songs of a crossfade, [done] being how far it went
 /// (0 to 1). Equal power keeps the loudness steady through the middle.
 (double leaving, double arriving) mixVolumes(double done) {

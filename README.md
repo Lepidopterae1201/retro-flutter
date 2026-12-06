@@ -2,10 +2,10 @@
 
 <img src="ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png" alt="Icône : un papillon de nuit" width="160">
 
-Un lecteur de musique locale pour Android et iOS, écrit en Flutter. Il reprend
-la version personnelle de
-[Retro Music](https://github.com/Lepidopterae1201/retro-perso). Interface en
-français et en anglais. Version actuelle : **1.1.0**
+Un lecteur de musique locale pour Android et iOS, écrit en Flutter. Il s'inspire de
+[Retro Music](https://github.com/RetroMusicPlayer/RetroMusicPlayer), dont il est
+une réécriture sans code commun, et de ma version personnelle de celle-ci. Interface en
+français et en anglais. Version actuelle : **1.2.0**
 ([notes de version](RELEASE_NOTES.md)).
 
 ## Fonctions
@@ -19,12 +19,14 @@ français et en anglais. Version actuelle : **1.1.0**
   - minuteur d'arrêt (progressif ou à la fin du titre) ;
   - égaliseur et volume en plus (Android) ;
   - reprise automatique à la connexion d'un casque ou de la voiture.
+  - normalisation du volume, recherche vocale dans la voiture, enregistrement de
+    la file d'attente en playlist ;
 - **Playlists** : favoris (cœur), playlists automatiques (récemment ajoutés, les
   plus écoutés, jamais écoutés), playlists intelligentes à règles (tags, artiste,
   genre, années, écoutes, date d'ajout), tri, import et export M3U.
 - **Annotations** : tags, commentaires, marqueurs (recherche et reprise de la
   lecture à un marqueur), statistiques d'écoute et **récap de l'année**
-  (à partir du 15 décembre, partageable en image).
+  (à partir du 15 décembre, partageable en image). Historique des écoutes, séries de jours, heures de la journée.
 - **Fichiers** : modification des informations et des pochettes (MP3, M4A),
   découpe audio, détection des doublons, des pochettes et des tags manquants.
 - **Paroles** : en ligne (LRCLIB), écrites ou collées, avec décalage réglable par
@@ -32,6 +34,8 @@ français et en anglais. Version actuelle : **1.1.0**
 - **En ligne, à la demande** : pochettes et informations (MusicBrainz, Cover Art
   Archive), images d'artistes (Deezer, désactivé par défaut).
 - **Radios**, livres audio et podcasts avec chapitres, position et vitesse.
+  **Abonnement aux podcasts** (RSS) avec téléchargement automatique des derniers
+  épisodes.
 - **Jam** : le téléphone héberge une écoute partagée. Les invités rejoignent
   depuis leur navigateur (QR code), proposent des morceaux, votent, discutent. On
   peut partir de n'importe quelle playlist, des favoris ou de toute la musique,
@@ -40,6 +44,7 @@ français et en anglais. Version actuelle : **1.1.0**
 - **Android** : widget d'accueil, parcours de la bibliothèque dans Android Auto.
 - **Sauvegarde** de ses données dans un fichier `.rmbak`, tris et réglages
   compris.
+  **Sauvegarde automatique** hebdomadaire dans le dossier de son choix.
 
 ## Installer
 
@@ -88,4 +93,12 @@ est signé avec la clé de débogage et ne doit pas être publié.
 
 ## Licence
 
-[GPL v3](LICENSE).
+[GPL v3](LICENSE), copyright (C) 2026 Lepidopterae1201. Les licences des
+logiciels utilisés sont dans [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+et dans l'application (Réglages, À propos, Licences).
+
+Le projet a commencé comme adaptation de Retro Music Player (GPL v3). La version
+Flutter est une réécriture : une comparaison avec l'original (fichiers, images,
+textes, lignes de code) n'a trouvé aucune reprise. L'original reste cité comme
+inspiration. La prise en charge de Cast s'appuie sur Google Play Services, qui
+ne sont pas du logiciel libre.

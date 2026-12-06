@@ -1,3 +1,12 @@
+// Phalène Music, a music player.
+// Copyright (C) 2026 Lepidopterae1201
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 3 as published by
+// the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; see
+// the file LICENSE for the details.
+
 const englishTexts = <String, String>{
   'Diffusion en cours': 'Casting',
   'La connexion à l’appareil a échoué': 'Could not connect to the device',
@@ -331,6 +340,10 @@ const englishTexts = <String, String>{
   'Playlist exportée': 'Playlist exported',
   'Supprimer « {0} » ?': 'Delete “{0}”?',
   'Trier': 'Sort',
+  'L’adresse du flux est lue chez l’hébergeur du podcast, qui voit ton adresse IP. La recherche envoie tes mots à itunes.apple.com. La sauvegarde automatique reste dans un dossier du téléphone.':
+      'The feed address is read from the podcast host, who sees your IP address. Searching sends your words to itunes.apple.com. The automatic backup stays in a folder of the phone.',
+  'Licences': 'Licenses',
+  'GPL v3 et logiciels libres utilisés': 'GPL v3 and the free software used',
   'Podcasts': 'Podcasts',
   'Flux illisible : {0}': 'Unreadable feed: {0}',
   'Ajouter un podcast': 'Add a podcast',

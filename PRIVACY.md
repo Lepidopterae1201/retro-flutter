@@ -15,7 +15,10 @@ Everything below is optional and only happens when you use the feature.
 | Tag and cover completion | musicbrainz.org, coverartarchive.org | Title, artist and album of the song |
 | Artist pictures (off by default) | api.deezer.com | Names of the artists |
 | Jam | Your own phone | A small local server; guests join on the same network or through Tailscale. Nothing goes through our servers, there are none |
+| Podcasts | The feed address of the podcast, then the episode files; search through itunes.apple.com | Your search words, or the feed address; your IP address reaches the podcast host |
 | Cast | Your Google Cast device | The music being played, over your local network |
+
+Backups made by the automatic backup stay in a folder of your phone (by default `Documents/Phalene`); they are never sent anywhere. The history of your listens stays in the application and in your backups.
 
 Requests to MusicBrainz carry the address of the project's repository, as their
 rules ask. No other identifier is sent.
@@ -38,5 +41,5 @@ sur ton appareil. Ils n'en sortent que dans une sauvegarde que tu enregistres
 toi-même.
 
 Internet n'est utilisé que si tu emploies la fonction concernée (radio, paroles,
-MusicBrainz, images d'artistes), comme détaillé dans le tableau ci-dessus. Le
+MusicBrainz, images d'artistes, podcasts), comme détaillé dans le tableau ci-dessus. La sauvegarde automatique reste dans un dossier du téléphone. Le
 Jam passe par ton téléphone, jamais par un serveur du projet : il n'y en a pas.

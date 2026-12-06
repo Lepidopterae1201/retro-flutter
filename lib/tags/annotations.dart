@@ -274,9 +274,11 @@ class Liked extends ChangeNotifier {
 extension SmartFacts on Annotations {
   Future<Facts> facts() async {
     final plays = <String, int>{};
+    final last = <String, int>{};
     for (final l in await listens()) {
       final file = path(l.path);
       plays[file] = (plays[file] ?? 0) + 1;
+      if (l.playedAt > (last[file] ?? 0)) last[file] = l.playedAt;
     }
     final names = {
       for (final t in await database.select(database.tags).get())
@@ -287,6 +289,6 @@ extension SmartFacts on Annotations {
       final name = names[l.tag];
       if (name != null) (tags[path(l.path)] ??= {}).add(name);
     }
-    return Facts(plays: plays, tags: tags);
+    return Facts(plays: plays, tags: tags, lastPlayed: last);
   }
 }

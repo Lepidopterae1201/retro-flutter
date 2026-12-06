@@ -159,6 +159,7 @@ class _SmartEditorState extends State<SmartEditor> {
     SmartOrder.title => tr('Titre'),
     SmartOrder.added => tr('Date d’ajout'),
     SmartOrder.plays => tr('Nombre d’écoutes'),
+    SmartOrder.lastPlayed => tr('Dernière écoute'),
     SmartOrder.random => tr('Au hasard'),
   };
 

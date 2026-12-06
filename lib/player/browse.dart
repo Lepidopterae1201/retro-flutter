@@ -39,6 +39,7 @@ Future<List<MediaItem>> browse(App app, String parent) async {
       _folder('albums', tr('Albums')),
       _folder('artists', tr('Artistes')),
       _folder('auto:recent', tr('Ajoutés récemment')),
+      _folder('auto:played', tr('Écoutés récemment')),
       _folder('auto:top', tr('Les plus écoutés')),
     ];
   }
@@ -85,4 +86,41 @@ Future<List<MediaItem>> browse(App app, String parent) async {
 /// Hooks the tree into the player, so that cars can browse and play.
 void connectBrowser(App app, Handler handler) {
   handler.browse = (parent) => browse(app, parent);
+  handler.finder = (query, extras) => find(app, query, extras);
 }
+
+/// What to play for a spoken request such as "play Daft Punk". Without words
+/// ("play some music"), the whole library in random order.
+Future<List<MediaItem>> find(
+  App app,
+  String query,
+  Map<String, dynamic>? extras,
+) async {
+  final songs = [
+    for (final s in app.filters.apply(await app.library.watchSongs().first))
+      if (!app.spoken.isSpoken(s.path)) s,
+  ];
+  // The voice assistant also gives the parts of the request it understood.
+  String extra(String key) => '${extras?['android.intent.extra.$key'] ?? ''}';
+  final words = query.trim().isNotEmpty
+      ? query
+      : [extra('title'), extra('artist'), extra('album')].join(' ').trim();
+  if (words.isEmpty) return items(songs.toList()..shuffle());
+  final wanted = fold(words);
+  const liked = ['favoris', 'favori', 'favourites', 'favorites', 'favourite'];
+  if (liked.any(wanted.contains)) {
+    return items(songs.where((s) => app.liked.has(s.path)).toList()..shuffle());
+  }
+  final found = search(songs, words)
+    ..sort((a, b) {
+      final album = fold(a.album).compareTo(fold(b.album));
+      if (album != 0) return album;
+      final disc = a.disc.compareTo(b.disc);
+      return disc != 0 ? disc : a.track.compareTo(b.track);
+    });
+  return items(found);
+}
+
+List<MediaItem> items(List<Song> songs) => [
+  for (final s in songs.take(_most)) itemOf(s),
+];

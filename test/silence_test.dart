@@ -41,4 +41,13 @@ void main() {
     expect(findSilences(quiet, sliceMs: 50, threshold: 0.01).endMs, 7000);
     expect(findSilences(quiet, sliceMs: 50, threshold: 0.003).endMs, 5000);
   });
+
+  test('the level is the mean of the sounding slices', () {
+    final found = findSilences(
+      [0.0, 0.4, 0.2, 0.0],
+      sliceMs: 50,
+      threshold: 0.01,
+    );
+    expect(found.level, closeTo(0.3, 1e-9));
+  });
 }

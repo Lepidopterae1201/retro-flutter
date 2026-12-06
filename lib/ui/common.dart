@@ -17,10 +17,12 @@ import '../cut/ui.dart';
 import '../edit/ui.dart';
 import '../jam/host.dart';
 import '../lyrics/store.dart';
+import '../podcasts/podcasts.dart';
 import '../radio/stations.dart';
 import '../spoken/spoken.dart';
 import '../player/handler.dart';
 import '../tags/annotations.dart';
+import '../tags/autobackup.dart';
 import '../tags/logic.dart';
 import '../tags/settings.dart';
 import '../tags/ui.dart';
@@ -48,6 +50,8 @@ class App {
     this.spoken,
     this.sorting,
     this.smart,
+    this.autoBackup,
+    this.podcasts,
   );
 
   final Library library;
@@ -68,6 +72,8 @@ class App {
   final Spoken spoken;
   final Sorting sorting;
   final SmartStore smart;
+  final AutoBackup autoBackup;
+  final Podcasts podcasts;
 
   late final jam = JamHost(this);
   late final cast = Cast(handler);

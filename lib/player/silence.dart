@@ -9,9 +9,12 @@ import '../cut/wave.dart';
 
 /// Milliseconds without sound at the start and at the end of a song.
 class Silences {
-  const Silences(this.startMs, this.endMs);
+  const Silences(this.startMs, this.endMs, [this.level = 0]);
 
   final int startMs, endMs;
+
+  /// How loud the song is: the mean peak of its sounding slices, 0 to 1.
+  final double level;
 
   static const none = Silences(0, 0);
 }
@@ -28,10 +31,19 @@ Silences findSilences(
 }) {
   final first = peaks.indexWhere((v) => v > threshold);
   if (first < 0) return Silences.none;
+  final sounding = [
+    for (final v in peaks)
+      if (v > threshold) v,
+  ];
+  final level = sounding.reduce((a, b) => a + b) / sounding.length;
   final last = peaks.lastIndexWhere((v) => v > threshold);
   final start = (first * sliceMs).round();
   final end = ((peaks.length - 1 - last) * sliceMs).round();
-  return Silences(start >= minStartMs ? start : 0, end >= minEndMs ? end : 0);
+  return Silences(
+    start >= minStartMs ? start : 0,
+    end >= minEndMs ? end : 0,
+    level,
+  );
 }
 
 /// Finds the silences of files, one at a time, and remembers them.
@@ -74,8 +86,13 @@ class Silencer {
     if (saved is Map &&
         saved['size'] == stat.size &&
         saved['modified'] == stat.modified.millisecondsSinceEpoch &&
-        saved['careful'] == careful) {
-      return Silences(saved['start'] as int, saved['end'] as int);
+        saved['careful'] == careful &&
+        saved['level'] != null) {
+      return Silences(
+        saved['start'] as int,
+        saved['end'] as int,
+        (saved['level'] as num).toDouble(),
+      );
     }
     // One analysis at a time: each one is heavy.
     final turn = _turn;
@@ -91,6 +108,7 @@ class Silencer {
           'careful': careful,
           'start': found.startMs,
           'end': found.endMs,
+          'level': found.level,
         };
         _later();
       }

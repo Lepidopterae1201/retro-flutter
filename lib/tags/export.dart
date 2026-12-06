@@ -21,7 +21,8 @@ const savedSettings = {
   'sort_artists', 'sort_folders', 'sort_playlists', 'sort_liked', 'crossfade',
   'crossfade_last', 'sleep_minutes', 'sleep_finish', 'smart_lists', 'eq_on',
   'eq_gains', 'eq_boost', 'resume_on_device',
-  'silence_end', 'silence_start', 'silence_careful',
+  'silence_end', 'silence_start', 'silence_careful', 'normalize_volume',
+  'auto_backup', 'auto_backup_folder',
 };
 
 /// Everything the application knows, music files aside. Annotations, radios,

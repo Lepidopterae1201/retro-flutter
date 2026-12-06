@@ -11,8 +11,15 @@ import 'grouping.dart' show fold;
 
 /// What is known about the songs, to apply a rule.
 class Facts {
-  Facts({required this.plays, required this.tags, DateTime? now})
-    : now = now ?? DateTime.now();
+  Facts({
+    required this.plays,
+    required this.tags,
+    this.lastPlayed = const {},
+    DateTime? now,
+  }) : now = now ?? DateTime.now();
+
+  /// When each file was last heard, in milliseconds.
+  final Map<String, int> lastPlayed;
 
   /// Listens of each file.
   final Map<String, int> plays;
@@ -22,7 +29,7 @@ class Facts {
   final DateTime now;
 }
 
-enum SmartOrder { title, added, plays, random }
+enum SmartOrder { title, added, plays, lastPlayed, random }
 
 /// A playlist that fills itself: the songs matching all of its conditions.
 class SmartRule {
@@ -98,6 +105,13 @@ class SmartRule {
         found.sort((a, b) {
           final by = (facts.plays[b.path] ?? 0).compareTo(
             facts.plays[a.path] ?? 0,
+          );
+          return by != 0 ? by : title(a, b);
+        });
+      case SmartOrder.lastPlayed:
+        found.sort((a, b) {
+          final by = (facts.lastPlayed[b.path] ?? 0).compareTo(
+            facts.lastPlayed[a.path] ?? 0,
           );
           return by != 0 ? by : title(a, b);
         });
@@ -188,6 +202,13 @@ List<SmartRule> automaticRules() => [
     name: tr('Ajoutés récemment'),
     addedDays: 30,
     order: SmartOrder.added,
+    limit: 100,
+  ),
+  SmartRule(
+    id: 'auto:played',
+    name: tr('Écoutés récemment'),
+    minPlays: 1,
+    order: SmartOrder.lastPlayed,
     limit: 100,
   ),
   SmartRule(

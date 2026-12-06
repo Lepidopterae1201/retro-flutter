@@ -10,9 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
 import '../data/grouping.dart';
 import '../data/artist_images.dart';
+import '../tags/autobackup.dart';
 import '../tags/backup.dart';
 import '../player/handler.dart';
-import '../tags/export.dart';
 import '../tags/logic.dart';
 import 'common.dart';
 import '../player/effects.dart';
@@ -31,15 +31,7 @@ Future<void> saveBackup(BuildContext context, App app) async {
   void say(String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
   try {
-    final bytes = await exportBackup(
-      annotations: app.annotations,
-      playlists: app.playlists,
-      images: app.images,
-      lyrics: app.lyrics,
-      favourites: app.favourites,
-      spoken: app.spoken,
-      preferences: await SharedPreferences.getInstance(),
-    );
+    final bytes = await backupOf(app);
     final day = DateTime.now().toIso8601String().substring(0, 10);
     final saved = await FilePicker.saveFile(
       fileName: 'phalene-music-$day.rmbak',
@@ -633,6 +625,17 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
           ValueListenableBuilder<bool>(
+            valueListenable: app.handler.normalize,
+            builder: (context, on, _) => SwitchListTile(
+              title: Text(tr('Normaliser le volume')),
+              subtitle: Text(
+                tr('Baisse les titres trop forts, sans toucher aux plus doux.'),
+              ),
+              value: on,
+              onChanged: (v) => app.handler.setSilence(level: v),
+            ),
+          ),
+          ValueListenableBuilder<bool>(
             valueListenable: app.handler.resumeOnDevice,
             builder: (context, on, _) => SwitchListTile(
               title: Text(tr('Reprendre à la connexion')),
@@ -810,6 +813,53 @@ class SettingsPage extends StatelessWidget {
             title: Text(tr('Sauvegarder')),
             subtitle: Text(tr('Tout sauf la musique, dans un fichier')),
             onTap: () => saveBackup(context, app),
+          ),
+          ListenableBuilder(
+            listenable: app.autoBackup,
+            builder: (context, _) => Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.backup),
+                  title: Text(tr('Sauvegarde automatique')),
+                  subtitle: Text(
+                    app.autoBackup.error != null
+                        ? tr('Échec : {0}', [app.autoBackup.error])
+                        : app.autoBackup.last == null
+                        ? tr('Une fois par semaine, à l’ouverture de l’app.')
+                        : tr('Dernière : {0}', [
+                            app.autoBackup.last!.toIso8601String().substring(
+                              0,
+                              10,
+                            ),
+                          ]),
+                  ),
+                  value: app.autoBackup.enabled,
+                  onChanged: (on) async {
+                    await app.autoBackup.setEnabled(on);
+                    if (on) await app.autoBackup.run(app);
+                  },
+                ),
+                if (app.autoBackup.enabled)
+                  ListTile(
+                    title: Text(tr('Dossier des sauvegardes')),
+                    subtitle: Text(app.autoBackup.place(app)),
+                    trailing: app.autoBackup.folder == null
+                        ? null
+                        : IconButton(
+                            tooltip: tr('Dossier par défaut'),
+                            icon: const Icon(Icons.restart_alt),
+                            onPressed: () => app.autoBackup.setFolder(null),
+                          ),
+                    onTap: () async {
+                      // ignore: deprecated_member_use
+                      final chosen = await FilePicker.getDirectoryPath();
+                      if (chosen != null) {
+                        await app.autoBackup.setFolder(chosen);
+                      }
+                    },
+                  ),
+              ],
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.restore),

@@ -9,6 +9,7 @@ import '../cast/ui.dart';
 import '../spoken/chapters.dart';
 import '../tags/ui.dart';
 import 'common.dart';
+import 'playlists.dart' show askName;
 
 /// The song being played, above the bottom bar.
 class MiniPlayer extends StatelessWidget {
@@ -225,7 +226,12 @@ class _PlayerPageState extends State<PlayerPage> {
               showDragHandle: true,
               builder: (_) => FractionallySizedBox(
                 heightFactor: 0.8,
-                child: QueueList(widget.app),
+                child: Column(
+                  children: [
+                    _SaveQueue(widget.app),
+                    Expanded(child: QueueList(widget.app)),
+                  ],
+                ),
               ),
             ),
           ),
@@ -641,4 +647,40 @@ class _SleepSheetState extends State<_SleepSheet> {
       ),
     );
   }
+}
+
+/// Keeps the queue as a playlist.
+class _SaveQueue extends StatelessWidget {
+  const _SaveQueue(this.app);
+
+  final App app;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerRight,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: TextButton.icon(
+        icon: const Icon(Icons.playlist_add),
+        label: Text(tr('Enregistrer en playlist')),
+        onPressed: () async {
+          final messenger = ScaffoldMessenger.of(context);
+          final paths = [for (final i in app.handler.queue.value) i.id];
+          if (paths.isEmpty) return;
+          final day = DateTime.now().toIso8601String().substring(0, 10);
+          final name = await askName(
+            context,
+            tr('Nouvelle playlist'),
+            tr('File d’attente du {0}', [day]),
+          );
+          if (name == null) return;
+          final id = await app.playlists.create(name);
+          final added = await app.playlists.add(id, paths);
+          messenger.showSnackBar(
+            SnackBar(content: Text(tr('Ajouté : {0}', [added]))),
+          );
+        },
+      ),
+    ),
+  );
 }

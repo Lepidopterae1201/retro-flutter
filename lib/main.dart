@@ -25,9 +25,11 @@ import 'player/browse.dart';
 import 'player/handler.dart';
 import 'player/silence.dart';
 import 'player/widget.dart';
+import 'podcasts/podcasts.dart';
 import 'radio/stations.dart';
 import 'spoken/spoken.dart';
 import 'tags/annotations.dart';
+import 'tags/autobackup.dart';
 import 'tags/settings.dart';
 import 'ui/common.dart';
 import 'ui/navigation.dart';
@@ -122,6 +124,8 @@ Future<void> main() async {
     spoken,
     Sorting(preferences),
     SmartStore(preferences),
+    AutoBackup(preferences),
+    Podcasts(preferences, documents.path),
   );
   handler.mixAllowed = () => app.cast.device == null && app.jam.session == null;
   connectBrowser(app, handler);

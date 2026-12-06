@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../ui/common.dart';
 import 'logic.dart';
+import 'history.dart';
+import 'insights.dart';
 import 'recap.dart';
 import 'ui.dart';
 
@@ -122,6 +124,52 @@ class _StatisticsPageState extends State<StatisticsPage> {
     );
   }
 
+  /// Listens by hour of the day, as bars.
+  List<Widget> _hours(List<int> hours) {
+    final most = hours.fold(1, (m, n) => n > m ? n : m);
+    final color = Theme.of(context).colorScheme.primary;
+    return [
+      ListTile(
+        title: Text(
+          tr('À quelle heure'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SizedBox(
+          height: 80,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (h, n) in hours.indexed)
+                Expanded(
+                  child: Tooltip(
+                    message: '$h h : $n',
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      height: 2 + 76 * n / most,
+                      color: color,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final h in [0, 6, 12, 18, 23])
+              Text('$h h', style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+    ];
+  }
+
   Widget _content(List<Listen> all) {
     final now = DateTime.now();
     DateTime at(Listen l) => DateTime.fromMillisecondsSinceEpoch(l.playedAt);
@@ -164,6 +212,17 @@ class _StatisticsPageState extends State<StatisticsPage> {
       ),
     );
     final recaps = [
+      ListTile(
+        leading: const Icon(Icons.history),
+        title: Text(tr('Historique')),
+        subtitle: Text(tr('Toutes les écoutes, jour par jour')),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => HistoryPage(widget.app, widget.songs),
+          ),
+        ),
+      ),
       for (final y in ({
         for (final l in all) at(l).year,
       }.toList()..sort()).reversed)
@@ -197,6 +256,19 @@ class _StatisticsPageState extends State<StatisticsPage> {
         : end.subtract(const Duration(seconds: 1));
     if (from.isAfter(to)) from = to;
     final byMonth = to.difference(from).inDays > 62;
+    final streak = streaks(all.map(at), now);
+    final earlier = onThisDay(all, now);
+    // Against the period just before, of the same length.
+    final before = picked != null || since == null
+        ? null
+        : change(
+            shown.length,
+            all.where((l) {
+              final t = at(l);
+              return !t.isBefore(since.subtract(Duration(days: period.days))) &&
+                  t.isBefore(since);
+            }).length,
+          );
     final split = widget.app.artists.splitter();
     final genres = {for (final s in widget.songs) s.path: s.genre};
     // An estimate: each counted listen is taken as the whole song.
@@ -210,9 +282,37 @@ class _StatisticsPageState extends State<StatisticsPage> {
         ...recaps,
         ListTile(
           title: Text(tr('{0} écoute(s)', [shown.length])),
-          subtitle: Text(tr('Environ {0}', [time(heard)])),
+          subtitle: Text(
+            [
+              tr('Environ {0}', [time(heard)]),
+              if (before != null)
+                tr('{0} % par rapport à avant', [
+                  before > 0 ? '+$before' : '$before',
+                ]),
+            ].join(' · '),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.local_fire_department),
+          title: Text(tr('Série en cours : {0} jour(s)', [streak.current])),
+          subtitle: Text(tr('Record : {0} jour(s)', [streak.best])),
         ),
         _timeline(timeline(shown.map(at), from, to, byMonth: byMonth), byMonth),
+        ..._hours(byHour(shown.map(at))),
+        if (earlier.isNotEmpty) ...[
+          ListTile(
+            title: Text(
+              tr('Il y a un an ou plus, ce jour-là'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final l in earlier.take(5))
+            ListTile(
+              dense: true,
+              title: Text('${l.title} · ${l.artist}'),
+              subtitle: Text('${at(l).year}'),
+            ),
+        ],
         ..._ranking(
           tr('Titres'),
           top(shown.map((l) => '${l.title} · ${l.artist}')),

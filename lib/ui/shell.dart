@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../data/grouping.dart';
 import '../data/sorting.dart';
 import '../cast/keep.dart';
 import '../jam/ui.dart';
+import '../podcasts/ui.dart';
 import '../radio/ui.dart';
 import '../spoken/ui.dart';
 import '../tags/recap.dart';
@@ -45,6 +47,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.app.autoBackup.runIfDue(widget.app),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchEpisodes());
+    WidgetsBinding.instance.addPostFrameCallback(
       (_) => offerRecap(context, widget.app, DateTime.now()),
     );
   }
@@ -55,10 +61,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// New episodes of the podcasts that download by themselves.
+  Future<void> _fetchEpisodes() async {
+    final came = await widget.app.podcasts.refresh();
+    if (came > 0) await widget.app.library.rescan();
+  }
+
   /// Files may have been added while away.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) widget.app.library.rescan();
+    if (state == AppLifecycleState.resumed) {
+      widget.app.library.rescan();
+      widget.app.autoBackup.runIfDue(widget.app);
+      _fetchEpisodes();
+    }
     if (state == AppLifecycleState.paused) widget.app.handler.save();
   }
 
@@ -145,6 +161,17 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             actions: [
               if (_sortable[current] case final keys?)
                 SortButton(widget.app, current.name, keys),
+              if (current == Destination.spoken)
+                IconButton(
+                  tooltip: tr('Podcasts'),
+                  icon: const Icon(Icons.podcasts),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => PodcastsPage(widget.app),
+                    ),
+                  ),
+                ),
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(2),

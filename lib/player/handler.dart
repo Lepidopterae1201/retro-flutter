@@ -136,9 +136,39 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   final silenceEnd = ValueNotifier<bool>(false);
   final silenceStart = ValueNotifier<bool>(false);
   final silenceCareful = ValueNotifier<bool>(false);
+  final normalize = ValueNotifier<bool>(false);
+
+  // Loud songs are lowered to this mean peak; quiet ones are left alone.
+  static const _target = 0.25;
+  double _gain = 1, _ghostGain = 1;
+
+  double _gainOf(String id) {
+    final level = _silences[id]?.level ?? 0;
+    if (!normalize.value || level < 0.01) return 1;
+    return (_target / level).clamp(0.3, 1.0);
+  }
+
+  /// Sets the volume of the song playing, unless a crossfade or the Cast owns it.
+  void _applyGain() {
+    if (_ghost != null || _fader != null || !mixAllowed()) return;
+    player.setVolume(_gain);
+  }
+
+  void _regain(MediaItem? item) {
+    if (item == null || mediaItem.value?.id != item.id) return;
+    _gain = _gainOf(item.id);
+    _applyGain();
+  }
+
   final _silences = <String, Silences>{};
 
-  Future<void> setSilence({bool? end, bool? start, bool? careful}) async {
+  Future<void> setSilence({
+    bool? end,
+    bool? start,
+    bool? careful,
+    bool? level,
+  }) async {
+    normalize.value = level ?? normalize.value;
     silenceEnd.value = end ?? silenceEnd.value;
     silenceStart.value = start ?? silenceStart.value;
     if (careful != null && careful != silenceCareful.value) {
@@ -150,6 +180,9 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     await preferences.setBool('silence_end', silenceEnd.value);
     await preferences.setBool('silence_start', silenceStart.value);
     await preferences.setBool('silence_careful', silenceCareful.value);
+    await preferences.setBool('normalize_volume', normalize.value);
+    _gain = _gainOf(mediaItem.value?.id ?? '');
+    _applyGain();
     // The song playing is looked at now.
     _prepareSilences(player.sequenceState);
   }
@@ -163,6 +196,25 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       'resume_on_device',
       on,
     );
+  }
+
+  /// Finds the songs asked for by voice or by a search in a car.
+  Future<List<MediaItem>> Function(String query, Map<String, dynamic>? extras)?
+  finder;
+
+  @override
+  Future<List<MediaItem>> search(
+    String query, [
+    Map<String, dynamic>? extras,
+  ]) async => await finder?.call(query, extras) ?? [];
+
+  @override
+  Future<void> playFromSearch(
+    String query, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    final found = await search(query, extras);
+    if (found.isNotEmpty) await playAll(found);
   }
 
   /// Gives the entries under a node of the tree shown to cars.
@@ -227,7 +279,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     if (_fader != null) {
       _fader!.cancel();
       _fader = null;
-      player.setVolume(1);
+      player.setVolume(_gain);
     }
     sleep.value = null;
   }
@@ -259,9 +311,9 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       if (done >= 1) {
         timer.cancel();
         _fader = null;
-        player.pause().then((_) => player.setVolume(1));
+        player.pause().then((_) => player.setVolume(_gain));
       } else {
-        player.setVolume(1 - done);
+        player.setVolume((1 - done) * _gain);
       }
     });
   }
@@ -335,6 +387,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final seconds = crossfade.value;
     final ghost = AudioPlayer();
     _ghost = ghost;
+    _ghostGain = _gain;
     try {
       await ghost.setFilePath(old.id);
       // Loading took time: the song went on meanwhile.
@@ -354,8 +407,8 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     _mixer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       final done = watch.elapsedMilliseconds / (seconds * 1000);
       final (leaving, arriving) = mixVolumes(done);
-      ghost.setVolume(leaving);
-      player.setVolume(arriving);
+      ghost.setVolume(leaving * _ghostGain);
+      player.setVolume(arriving * _gain);
       if (done >= 1) _endMix();
     });
   }
@@ -368,7 +421,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     _ghost = null;
     if (ghost != null) {
       ghost.stop().whenComplete(ghost.dispose);
-      player.setVolume(1);
+      player.setVolume(_gain);
     }
   }
 
@@ -459,19 +512,24 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
       if (spot > Duration.zero) player.seek(spot);
       applySpeed();
       save();
+      _gain = _gainOf(current.id);
+      _applyGain();
       _prepareSilences(state);
     }
   }
 
   /// Learns the silences of the song and of the next one, then skips an intro.
   void _prepareSilences(SequenceState state) {
-    if (!(silenceEnd.value || silenceStart.value)) return;
+    if (!(silenceEnd.value || silenceStart.value || normalize.value)) return;
     final current = state.currentSource?.tag as MediaItem?;
     final at = state.currentIndex;
     final next = at != null && at + 1 < state.sequence.length
         ? state.sequence[at + 1].tag as MediaItem
         : null;
-    _learn(current).then((_) => _skipIntro(current));
+    _learn(current).then((_) {
+      _skipIntro(current);
+      _regain(current);
+    });
     _learn(next);
   }
 
@@ -676,6 +734,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     silenceEnd.value = preferences.getBool('silence_end') ?? false;
     silenceStart.value = preferences.getBool('silence_start') ?? false;
     silenceCareful.value = preferences.getBool('silence_careful') ?? false;
+    normalize.value = preferences.getBool('normalize_volume') ?? false;
     sleepFinish = preferences.getBool('sleep_finish') ?? false;
     shuffle = preferences.getBool(_shuffled) ?? shuffle;
     final repeat = preferences.getInt(_repeated);

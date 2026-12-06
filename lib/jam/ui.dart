@@ -76,12 +76,30 @@ class JamPage extends StatelessWidget {
   );
 }
 
+/// Number of the favourites, which are offered like a playlist.
+const _likedId = -1, _allId = -2;
+
 Future<List<Playlist>> _filledPlaylists(App app) async => [
+  Playlist(id: _allId, name: tr('Toutes les musiques'), sort: 'manual'),
+  if (app.liked.paths.isNotEmpty)
+    Playlist(id: _likedId, name: tr('Favoris'), sort: 'manual'),
   for (final (list, size) in await app.playlists.watchAll().first)
     if (size > 0) list,
 ];
 
 Future<List<Song>> _songsOf(App app, int list, List<Song> songs) async {
+  if (list == _allId) {
+    return [
+      for (final s in app.filters.apply(songs))
+        if (!app.spoken.isSpoken(s.path)) s,
+    ];
+  }
+  if (list == _likedId) {
+    return [
+      for (final s in songs)
+        if (app.liked.has(s.path)) s,
+    ];
+  }
   final byPath = {for (final s in songs) s.path: s};
   return [
     for (final path in await app.playlists.watchPaths(list).first)

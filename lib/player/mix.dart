@@ -30,3 +30,18 @@ bool shouldMix({
   return left <= Duration(seconds: seconds) &&
       left > const Duration(milliseconds: 800);
 }
+
+/// A sleep timer: when [until] comes the music stops, at once or, with
+/// [finishSong], once the song playing then is over ([waiting] from then on).
+class SleepTimer {
+  const SleepTimer(this.until, this.finishSong, {this.waiting = false});
+
+  final DateTime until;
+  final bool finishSong;
+  final bool waiting;
+
+  SleepTimer get toWait => SleepTimer(until, finishSong, waiting: true);
+
+  Duration left(DateTime now) =>
+      until.isAfter(now) ? until.difference(now) : Duration.zero;
+}

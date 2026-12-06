@@ -24,6 +24,9 @@ class _LyricsPageState extends State<LyricsPage> {
   final keys = <GlobalKey>[];
   int current = -1;
 
+  /// Milliseconds added to the times of the lines, chosen for this song.
+  int offset = 0;
+
   String get title => widget.song.title;
 
   String get artist => widget.song.artist ?? '';
@@ -41,7 +44,67 @@ class _LyricsPageState extends State<LyricsPage> {
       ..clear()
       ..addAll([for (final _ in lines) GlobalKey()]);
     current = -1;
+    offset = widget.app.lyrics.offset(title, artist);
   }
+
+  Duration _when(Line line) {
+    final at = line.at + Duration(milliseconds: offset);
+    return at < Duration.zero ? Duration.zero : at;
+  }
+
+  String _shown(int millis) {
+    final text = (millis / 1000).toStringAsFixed(1);
+    final signed = millis > 0 ? '+$text' : text;
+    return english ? signed : signed.replaceAll('.', ',');
+  }
+
+  void _shift(int millis, [void Function(void Function())? sheet]) {
+    offset = millis == 0 ? 0 : (offset + millis).clamp(-30000, 30000);
+    widget.app.lyrics.setOffset(title, artist, offset);
+    setState(() {});
+    sheet?.call(() {});
+  }
+
+  void _adjust() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => StatefulBuilder(
+      builder: (context, sheet) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr('Décalage : {0} s', [_shown(offset)]),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr('+ retarde les paroles, − les avance.'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final step in [-1000, -100, 100, 1000])
+                  OutlinedButton(
+                    onPressed: () => _shift(step, sheet),
+                    child: Text(_shown(step)),
+                  ),
+              ],
+            ),
+            TextButton(
+              onPressed: offset == 0 ? null : () => _shift(0, sheet),
+              child: Text(tr('Réinitialiser')),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   void _save(String value) {
     widget.app.lyrics.save(title, artist, value);
@@ -137,7 +200,9 @@ class _LyricsPageState extends State<LyricsPage> {
       builder: (context, position) {
         final playing = handler.mediaItem.value?.id == widget.song.id;
         final at = position.data ?? Duration.zero;
-        final index = playing ? lines.lastIndexWhere((l) => l.at <= at) : -1;
+        final index = playing
+            ? lines.lastIndexWhere((l) => _when(l) <= at)
+            : -1;
         _follow(index);
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 120, horizontal: 24),
@@ -148,7 +213,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 InkWell(
                   key: keys[i],
                   // A tap goes to the line.
-                  onTap: playing ? () => handler.seek(lines[i].at) : null,
+                  onTap: playing ? () => handler.seek(_when(lines[i])) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
@@ -174,6 +239,12 @@ class _LyricsPageState extends State<LyricsPage> {
     appBar: AppBar(
       title: Text(title),
       actions: [
+        if (lines.isNotEmpty)
+          IconButton(
+            tooltip: tr('Décaler les paroles'),
+            icon: const Icon(Icons.timer),
+            onPressed: _adjust,
+          ),
         IconButton(
           tooltip: tr('Chercher en ligne'),
           icon: const Icon(Icons.travel_explore),

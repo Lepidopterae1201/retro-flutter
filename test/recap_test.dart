@@ -35,7 +35,8 @@ void main() {
   test('the recap finds the best month and day, and ignores other years', () {
     final all = [
       for (var i = 0; i < 90; i++) listen(i, DateTime(2026, 5, 1 + i % 20)),
-      for (var i = 90; i < 120; i++) listen(i, DateTime(2026, 8, 12, 10, i - 90)),
+      for (var i = 90; i < 120; i++)
+        listen(i, DateTime(2026, 8, 12, 10, i - 90)),
       // Another year, not counted.
       for (var i = 0; i < 400; i++) listen(i, DateTime(2025, 1, 1)),
     ];

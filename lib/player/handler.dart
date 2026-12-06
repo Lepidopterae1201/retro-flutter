@@ -71,6 +71,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     });
     player.loopModeStream.listen((_) => _publish());
     player.positionStream.listen(_maybeMix);
+    player.processingStateStream.listen((state) {
+      // The queue came to its end: nothing left to wait for.
+      if (state == ProcessingState.completed) cancelSleep();
+    });
     player.playingStream.listen((playing) {
       final ghost = _ghost;
       if (ghost != null) playing ? ghost.play() : ghost.pause();
@@ -84,6 +88,10 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     });
     // A song repeating is listened to again.
     player.positionDiscontinuityStream.listen((d) {
+      if (sleep.value?.waiting == true &&
+          d.reason == PositionDiscontinuityReason.autoAdvance) {
+        _stopAfterSong();
+      }
       // Heard to its end: it starts over next time. The library also reports
       // an advance when the queue is replaced, hence the check of where it was.
       final previous = d.previousEvent.currentIndex;
@@ -115,6 +123,80 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
   /// Told before a crossfade: false while casting or in a Jam.
   bool Function() mixAllowed = () => true;
 
+  /// The sleep timer running, if any.
+  final sleep = ValueNotifier<SleepTimer?>(null);
+  Timer? _sleeper, _fader;
+
+  /// What the timer was last set to, offered again next time.
+  int sleepMinutes = 30;
+  bool sleepFinish = false;
+
+  Future<void> startSleep(int minutes, {required bool finishSong}) async {
+    cancelSleep();
+    sleepMinutes = minutes;
+    sleepFinish = finishSong;
+    sleep.value = SleepTimer(
+      DateTime.now().add(Duration(minutes: minutes)),
+      finishSong,
+    );
+    _sleeper = Timer.periodic(const Duration(seconds: 1), (_) => _checkSleep());
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('sleep_minutes', minutes);
+    await preferences.setBool('sleep_finish', finishSong);
+  }
+
+  void cancelSleep() {
+    _sleeper?.cancel();
+    _sleeper = null;
+    if (_fader != null) {
+      _fader!.cancel();
+      _fader = null;
+      player.setVolume(1);
+    }
+    sleep.value = null;
+  }
+
+  void _checkSleep() {
+    final timer = sleep.value;
+    if (timer == null || timer.waiting) return;
+    if (timer.left(DateTime.now()) > Duration.zero) return;
+    if (timer.finishSong && player.playing && station == null) {
+      _endMix();
+      sleep.value = timer.toWait;
+    } else {
+      _fadeAndStop();
+    }
+  }
+
+  /// Softly: the volume goes down over five seconds, then the music stops.
+  void _fadeAndStop() {
+    cancelSleep();
+    if (!player.playing) return;
+    // While casting the volume of the phone is already off.
+    if (!mixAllowed()) {
+      pause();
+      return;
+    }
+    final watch = Stopwatch()..start();
+    _fader = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      final done = watch.elapsedMilliseconds / 5000;
+      if (done >= 1) {
+        timer.cancel();
+        _fader = null;
+        player.pause().then((_) => player.setVolume(1));
+      } else {
+        player.setVolume(1 - done);
+      }
+    });
+  }
+
+  /// The song that had to be finished is over: stops before the next one.
+  void _stopAfterSong() {
+    cancelSleep();
+    pause();
+    player.seek(Duration.zero);
+  }
+
   // The song being left plays on in this player while the next one arrives.
   AudioPlayer? _ghost;
   Timer? _mixer;
@@ -133,6 +215,7 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     final index = player.currentIndex;
     final items = queue.value;
     if (index == null || _mixed == index || _busy || station != null) return;
+    if (sleep.value?.waiting == true) return;
     if (!player.playing || player.loopMode == LoopMode.one) return;
     if (!mixAllowed() || index >= items.length) return;
     final hasNext =
@@ -461,6 +544,8 @@ class Handler extends BaseAudioHandler with SeekHandler, QueueHandler {
     // The choices come back even without a queue to restore.
     crossfade.value = preferences.getInt(_crossfadeKey) ?? 0;
     crossfadeLast = preferences.getInt(_lastKey) ?? 6;
+    sleepMinutes = preferences.getInt('sleep_minutes') ?? 30;
+    sleepFinish = preferences.getBool('sleep_finish') ?? false;
     shuffle = preferences.getBool(_shuffled) ?? shuffle;
     final repeat = preferences.getInt(_repeated);
     if (repeat != null) await player.setLoopMode(LoopMode.values[repeat]);

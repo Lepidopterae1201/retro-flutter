@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../lyrics/ui.dart';
+import '../player/mix.dart';
 import '../cast/ui.dart';
 import '../spoken/chapters.dart';
 import '../tags/ui.dart';
@@ -122,7 +123,9 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _live() {
     final handler = widget.app.handler;
     return Scaffold(
-      appBar: AppBar(actions: [CastButton(widget.app)]),
+      appBar: AppBar(
+        actions: [SleepButton(widget.app), CastButton(widget.app)],
+      ),
       body: SafeArea(
         child: StreamBuilder<MediaItem?>(
           stream: handler.mediaItem,
@@ -168,6 +171,7 @@ class _PlayerPageState extends State<PlayerPage> {
       appBar: AppBar(
         actions: [
           CastButton(widget.app),
+          SleepButton(widget.app),
           StreamBuilder<MediaItem?>(
             stream: handler.mediaItem,
             builder: (context, current) =>
@@ -505,6 +509,135 @@ class QueueList extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The sleep timer: stops the music after a while, or after the song then
+/// playing if asked to.
+class SleepButton extends StatelessWidget {
+  const SleepButton(this.app, {super.key});
+
+  final App app;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SleepTimer?>(
+    valueListenable: app.handler.sleep,
+    builder: (context, timer, _) => IconButton(
+      tooltip: tr('Minuteur'),
+      icon: Icon(timer == null ? Icons.bedtime_outlined : Icons.bedtime),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (_) => _SleepSheet(app),
+      ),
+    ),
+  );
+}
+
+class _SleepSheet extends StatefulWidget {
+  const _SleepSheet(this.app);
+
+  final App app;
+
+  @override
+  State<_SleepSheet> createState() => _SleepSheetState();
+}
+
+class _SleepSheetState extends State<_SleepSheet> {
+  late int minutes = widget.app.handler.sleepMinutes;
+  late bool finish = widget.app.handler.sleepFinish;
+
+  String _left(SleepTimer timer) {
+    if (timer.waiting) return tr('Arrêt à la fin du titre');
+    final left = timer.left(DateTime.now());
+    return tr('Arrêt dans {0}', [time(left + const Duration(seconds: 1))]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final handler = widget.app.handler;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ValueListenableBuilder<SleepTimer?>(
+          valueListenable: handler.sleep,
+          builder: (context, timer, _) => StreamBuilder<int>(
+            // Redrawn each second for the countdown.
+            stream: Stream.periodic(const Duration(seconds: 1), (i) => i),
+            builder: (context, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  timer == null ? tr('Minuteur') : _left(timer),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final m in [5, 10, 15, 30, 45, 60, 90])
+                      ChoiceChip(
+                        label: Text('$m min'),
+                        selected: minutes == m,
+                        onSelected: (_) => setState(() => minutes = m),
+                      ),
+                  ],
+                ),
+                ListTile(
+                  title: Text(tr('Durée : {0} min', [minutes])),
+                  subtitle: Slider(
+                    value: minutes.toDouble().clamp(1, 180),
+                    min: 1,
+                    max: 180,
+                    divisions: 179,
+                    label: '$minutes min',
+                    onChanged: (v) => setState(() => minutes = v.round()),
+                  ),
+                ),
+                SwitchListTile(
+                  title: Text(tr('Finir le titre en cours')),
+                  subtitle: Text(
+                    tr(
+                      'À l’heure dite, la musique s’arrête à la fin du titre.',
+                    ),
+                  ),
+                  value: finish,
+                  onChanged: (v) => setState(() => finish = v),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (timer != null)
+                      TextButton(
+                        onPressed: () {
+                          handler.cancelSleep();
+                          Navigator.pop(context);
+                        },
+                        child: Text(tr('Annuler le minuteur')),
+                      ),
+                    FilledButton(
+                      onPressed: () {
+                        handler.startSleep(minutes, finishSong: finish);
+                        Navigator.pop(context);
+                      },
+                      child: Text(
+                        timer == null ? tr('Démarrer') : tr('Modifier'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

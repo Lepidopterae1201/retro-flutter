@@ -79,6 +79,28 @@ class LyricsStore {
     }
   }
 
+  /// Milliseconds added to every time of the lyrics of a song: positive makes
+  /// them come later, negative sooner.
+  int offset(String title, String artist) {
+    try {
+      return int.parse(
+        _file(title, artist, 'offset').readAsStringSync().trim(),
+      );
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  void setOffset(String title, String artist, int millis) {
+    final file = _file(title, artist, 'offset');
+    if (millis == 0) {
+      if (file.existsSync()) file.deleteSync();
+      return;
+    }
+    folder.createSync(recursive: true);
+    file.writeAsStringSync('$millis');
+  }
+
   bool kept(String title, String artist) =>
       _file(title, artist, 'lrc').existsSync() ||
       _file(title, artist, 'txt').existsSync();
@@ -94,7 +116,7 @@ class LyricsStore {
   }
 
   void remove(String title, String artist) {
-    for (final extension in ['lrc', 'txt']) {
+    for (final extension in ['lrc', 'txt', 'offset']) {
       final file = _file(title, artist, extension);
       if (file.existsSync()) file.deleteSync();
     }
@@ -102,7 +124,7 @@ class LyricsStore {
 
   /// Restores one backed up file; lyrics already there are kept.
   bool restore(String name, List<int> bytes) {
-    if (!name.endsWith('.lrc') && !name.endsWith('.txt')) return false;
+    if (!['.lrc', '.txt', '.offset'].any(name.endsWith)) return false;
     final target = File(p.join(folder.path, p.posix.basename(name)));
     if (target.existsSync()) return false;
     folder.createSync(recursive: true);
@@ -112,7 +134,7 @@ class LyricsStore {
 
   /// The lyrics follow a song whose title or artist changed.
   void renamed(String title, String artist, String newTitle, String newArtist) {
-    for (final extension in ['lrc', 'txt']) {
+    for (final extension in ['lrc', 'txt', 'offset']) {
       final old = _file(title, artist, extension);
       final next = _file(newTitle, newArtist, extension);
       if (old.path != next.path && old.existsSync() && !next.existsSync()) {

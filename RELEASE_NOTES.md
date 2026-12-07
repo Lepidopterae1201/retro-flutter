@@ -1,3 +1,23 @@
+# Phalène Music 1.2.1
+
+## Français
+
+- **Ajouter à la liste noire** depuis le menu d'un titre, avec annulation. La
+  sélection multiple et la page « Titres exclus » emploient le même nom.
+- **Android Auto** : une application installée hors Play Store n'apparaît dans la
+  voiture qu'après avoir activé « Sources inconnues » dans les paramètres pour les
+  développeurs d'Android Auto.
+
+## English
+
+- **Add to blacklist** from a song's menu, with undo. Multi-selection and the
+  "Excluded songs" page use the same name.
+- **Android Auto**: an application installed outside the Play Store only shows in
+  the car once "Unknown sources" is enabled in the Android Auto developer
+  settings.
+
+---
+
 # Phalène Music 1.2.0
 
 ## Français

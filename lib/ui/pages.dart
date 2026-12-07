@@ -893,7 +893,7 @@ class SettingsPage extends StatelessWidget {
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'Phalène Music',
-              applicationVersion: '1.2.0',
+              applicationVersion: '1.2.1',
               applicationLegalese:
                   'Copyright (C) 2026 Lepidopterae1201\nGPL v3',
             ),

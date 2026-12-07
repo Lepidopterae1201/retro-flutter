@@ -140,14 +140,14 @@ class _FiltersPageState extends State<FiltersPage> {
                   filters.allow,
                 ),
                 ListTile(
-                  title: Text(tr('Titres masqués')),
+                  title: Text(tr('Titres en liste noire')),
                   subtitle: filters.hidden.isEmpty ? Text(tr('Aucun')) : null,
                 ),
                 for (final path in filters.hidden)
                   ListTile(
                     title: Text(p.basenameWithoutExtension(path)),
                     trailing: IconButton(
-                      tooltip: tr('Réafficher'),
+                      tooltip: tr('Retirer de la liste noire'),
                       onPressed: () => filters.show(path),
                       icon: const Icon(Icons.visibility),
                     ),

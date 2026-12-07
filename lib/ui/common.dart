@@ -311,7 +311,7 @@ class SongList extends StatelessWidget {
       actions: [
         ...songActions<Song>(page, app, (chosen) => chosen),
         if (canHide)
-          Action(tr('Masquer de la bibliothèque'), (chosen) {
+          Action(tr('Ajouter à la liste noire'), (chosen) {
             for (final song in chosen) {
               app.filters.hide(song.path);
             }
@@ -354,6 +354,22 @@ class SongMenu extends StatelessWidget {
   final App app;
   final Song song;
   final void Function(Song)? onRemove;
+
+  void _blacklist(BuildContext page) {
+    // Asked first: the song's line goes away with it.
+    final messenger = ScaffoldMessenger.of(page);
+    app.filters.hide(song.path);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(tr('Ajouté à la liste noire')),
+        persist: false,
+        action: SnackBarAction(
+          label: tr('Annuler'),
+          onPressed: () => app.filters.show(song.path),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -410,6 +426,10 @@ class SongMenu extends StatelessWidget {
             tr('Livre audio / podcast'),
             marked: app.spoken.isSpoken(song.path),
           ),
+        ),
+        PopupMenuItem(
+          value: () => _blacklist(page),
+          child: Text(tr('Ajouter à la liste noire')),
         ),
         if (onRemove != null)
           PopupMenuItem(

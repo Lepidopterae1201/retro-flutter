@@ -3,7 +3,7 @@
 <img src="ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png" alt="Icône : un papillon de nuit" width="160">
 
 Un lecteur de musique locale pour Android et iOS, écrit en Flutter, en français
-et en anglais. Version actuelle : **1.2.0** ([notes de version](RELEASE_NOTES.md)).
+et en anglais. Version actuelle : **1.2.1** ([notes de version](RELEASE_NOTES.md)).
 
 ## En images
 
